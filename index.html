@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EADBD5">
+<title>投稿する</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* 色は見本「Liquid Glass UI Kit」から取った */
+  :root{
+    --sand:#F0DFD7;      /* 左上のあたたかい白 */
+    --greige:#D6C4C4;    /* 板の中 */
+    --slate:#A59FA5;     /* 右のくもり */
+    --ink:#1F1C26;
+    --ink-soft:#6E6672;
+    --purple:#7C68EE;    /* Primary Button */
+    --purple-hi:#AE82EF;
+    --teal:#7DCBCB;      /* Secondary Button */
+    --mist:#C0E7EF;
+    --coral:#FCC2BA;     /* 虹色カード */
+    --orchid:#C0A2D7;
+    --peri:#A9ABEB;
+    --pill:#F4EDEF;      /* 白いガラス */
+    --edge:rgba(255,255,255,.8);
+    --drop-shadow:0 22px 34px -14px rgba(70,60,90,.45), 10px 18px 28px -16px rgba(124,104,238,.35);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%}
+  body{
+    font-family:"Zen Maru Gothic",system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(40% 30% at 92% 78%, rgba(174,130,239,.55) 0%, transparent 70%),
+      radial-gradient(30% 22% at 78% 92%, rgba(125,203,203,.45) 0%, transparent 70%),
+      radial-gradient(35% 25% at 100% 60%, rgba(252,194,186,.45) 0%, transparent 70%),
+      linear-gradient(118deg, var(--sand) 0%, #E6D5D0 38%, #CFC2C5 68%, var(--slate) 88%, #8F8D9C 100%);
+    background-attachment:fixed;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  button,input{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid var(--purple);outline-offset:3px;border-radius:14px}
+
+  /* 透明なガラスの飾り（見本の丸いガラス） */
+  .deco{position:fixed;pointer-events:none;z-index:0;border-radius:50%}
+  .bubble{
+    background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.9) 0 6%, rgba(255,255,255,.25) 20%, rgba(255,255,255,.08) 55%, rgba(255,255,255,.25) 100%);
+    border:1.5px solid rgba(255,255,255,.7);
+    box-shadow:inset -4px -6px 12px rgba(174,130,239,.25), inset 4px 6px 10px rgba(255,255,255,.6), 14px 22px 30px -12px rgba(70,60,90,.35);
+  }
+  .bubble.a{width:84px;height:84px;left:-22px;top:58%}
+  .bubble.b{width:54px;height:54px;right:5%;top:7%}
+  .glow{width:260px;height:120px;right:-60px;bottom:6%;filter:blur(38px);opacity:.75;
+    background:linear-gradient(90deg,var(--coral),var(--purple-hi),var(--teal))}
+
+  .wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 16px 124px}
+
+  /* 店名と名前：同じ字で横にならべる */
+  header.me{display:flex;align-items:center;gap:12px;padding:8px 4px 14px 10px}
+  header.me .names{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;font-family:"Cormorant Garamond","Shippori Mincho",serif;font-size:15px;font-weight:500;letter-spacing:.08em;color:#8C8189}
+
+  /* ガラスの板 */
+  .panel{
+    position:relative;border-radius:40px;padding:18px;
+    background:linear-gradient(160deg, rgba(255,255,255,.34), rgba(255,255,255,.12));
+    border:1.5px solid rgba(255,255,255,.7);
+    -webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.4), 0 40px 70px -30px rgba(60,50,80,.45);
+  }
+
+  /* 入れる枠：見本の虹色カード */
+  .drop{
+    position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+    width:100%;min-height:300px;border-radius:30px;cursor:pointer;text-align:center;padding:28px 18px;
+    background:
+      linear-gradient(rgba(255,255,255,.38), rgba(255,255,255,.38)),
+      linear-gradient(135deg, var(--coral) 0%, #E8B8CF 28%, var(--orchid) 52%, var(--peri) 78%, var(--mist) 100%);
+    border:1.5px solid rgba(255,255,255,.75);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.8), inset 0 -14px 30px rgba(124,104,238,.18), var(--drop-shadow);
+    transition:transform .2s, filter .2s;
+  }
+  .drop:hover{filter:saturate(1.1)}
+  .drop.over{transform:scale(1.015);filter:saturate(1.2)}
+  .plus{display:grid;place-items:center;opacity:.9}
+  .plus svg{width:56px;height:56px;filter:drop-shadow(0 2px 6px rgba(124,104,238,.25))}
+  .drop strong{font-size:20px;font-weight:700;letter-spacing:.04em}
+  .drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+  /* 入れた写真 */
+  .shots{display:none;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x mandatory}
+  .shots{scrollbar-width:none}.shots::-webkit-scrollbar{display:none}
+  .has-media .shots{display:flex}
+  .has-media .drop{display:none}
+  .shot{position:relative;flex:none;width:70%;max-width:300px;aspect-ratio:4/5;border-radius:28px;overflow:hidden;scroll-snap-align:start;
+    border:1.5px solid var(--edge);box-shadow:var(--drop-shadow)}
+  .shot:only-of-type{width:100%;max-width:none;aspect-ratio:4/3.4}
+  .shot img,.shot video{width:100%;height:100%;object-fit:cover;display:block}
+  .shot .tag{position:absolute;left:10px;top:10px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(244,237,239,.8);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .shot .x{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:1px solid var(--edge);cursor:pointer;
+    background:rgba(244,237,239,.8);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:16px;line-height:1}
+  .add-more{flex:none;width:70px;border-radius:28px;background:rgba(244,237,239,.6);border:1.5px solid var(--edge);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700;color:var(--ink-soft);cursor:pointer;position:relative}
+  .add-more{scroll-snap-align:end}
+  .add-more b{font-size:26px;color:var(--purple);line-height:1}
+  .add-more input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+  /* SNS のアイコン：白いガラス → 選ぶとその色に */
+  .where{display:none;margin-top:18px}
+  .has-media .where{display:block}
+  .sns{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 8px;justify-items:center}
+  .sn{background:none;border:0;cursor:pointer;padding:0}
+  .sn .ic{
+    position:relative;width:60px;height:60px;border-radius:22px;display:grid;place-items:center;
+    background:linear-gradient(180deg, #FFFFFF 0%, var(--pill) 100%);
+    border:1.5px solid var(--edge);
+    box-shadow:inset 0 -4px 8px rgba(160,140,170,.18), 0 16px 22px -12px rgba(70,60,90,.45);
+    color:var(--c);transition:transform .25s cubic-bezier(.3,1.6,.5,1), background .25s, color .25s, box-shadow .25s;
+  }
+  .sn .ic svg{width:27px;height:27px}
+  .sn[aria-pressed="true"] .ic{
+    color:#fff;background:var(--g);transform:translateY(-3px);
+    box-shadow:inset 0 3px 5px rgba(255,255,255,.5), inset 0 -8px 14px rgba(0,0,0,.18), 0 18px 24px -10px var(--c);
+  }
+  .sn .ok{position:absolute;right:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--purple);color:#fff;
+    display:grid;place-items:center;font-size:12px;font-weight:900;border:2px solid #fff;box-shadow:0 4px 10px rgba(124,104,238,.5);
+    transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+  .sn[aria-pressed="true"] .ok{transform:scale(1)}
+  /* 写真を入れたら、アイコンがバラバラに、ゆっくりふわっと上がってくる
+     （1つずつ、出る順番・高さ・かたむき・速さを変えている） */
+  .has-media .sn{
+    animation:floatUp var(--dur,2s) cubic-bezier(.16,1,.3,1) backwards;
+    animation-delay:var(--delay,0ms);
+  }
+  @keyframes floatUp{
+    0%  {opacity:0;transform:translate(var(--dx,0),var(--dy,120px)) rotate(var(--rot,0)) scale(.8);filter:blur(8px)}
+    45% {opacity:1;filter:blur(0)}
+    75% {transform:translate(0,-5px) rotate(0) scale(1)}
+    100%{opacity:1;transform:translate(0,0) rotate(0) scale(1);filter:blur(0)}
+  }
+
+  /* 下書きの枠：白いガラスの板 */
+  .drafts{display:none;margin-top:22px}
+  .drafts.on{display:block}
+  .draft{border-radius:26px;padding:14px 16px 16px;margin-bottom:12px;
+    background:linear-gradient(180deg, rgba(255,255,255,.75), rgba(244,237,239,.55));border:1.5px solid var(--edge);
+    box-shadow:0 18px 26px -16px rgba(70,60,90,.4)}
+  .draft .hd{display:flex;margin-bottom:10px}
+  .draft .mini{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--g)}
+  .draft .mini svg{width:16px;height:16px}
+  .line{height:11px;border-radius:6px;margin:8px 0;
+    background:linear-gradient(90deg, rgba(192,162,215,.3) 0%, rgba(255,255,255,.95) 40%, rgba(192,162,215,.3) 80%);
+    background-size:250% 100%;animation:shine 1.6s linear infinite}
+  .line:nth-child(3){width:86%}.line:nth-child(4){width:62%}
+  @keyframes shine{from{background-position:120% 0}to{background-position:-120% 0}}
+
+  /* 予約ボタン：見本の Primary Button */
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:12px 16px max(16px,env(safe-area-inset-bottom));display:none;justify-content:center}
+  .dock.on{display:flex}
+  .go{
+    width:100%;max-width:488px;height:62px;border-radius:999px;cursor:pointer;font-size:18px;font-weight:700;color:#fff;letter-spacing:.05em;
+    border:1.5px solid rgba(255,255,255,.55);
+    background:linear-gradient(180deg, var(--purple-hi) 0%, var(--purple) 75%);
+    box-shadow:inset 0 3px 4px rgba(255,255,255,.5), inset 0 -6px 12px rgba(60,40,170,.3), 0 24px 30px -14px rgba(124,104,238,.85), 10px 20px 30px -18px rgba(60,50,80,.5);
+    transition:transform .15s, filter .2s
+  }
+  .go:active{transform:scale(.98)}
+  .go:disabled{background:linear-gradient(180deg,#fff,var(--pill));color:var(--ink-soft);cursor:default}
+
+  .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);z-index:30;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;
+    background:rgba(244,237,239,.9);border:1.5px solid var(--edge);box-shadow:var(--drop-shadow);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+  .toast.on{transform:translate(-50%,0)}
+
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  @media (min-width:900px){
+    .wrap{padding-top:48px}
+    .panel{padding:24px}
+    .bubble.a{left:14%;width:120px;height:120px}
+    .bubble.b{right:18%}
+    .glow{right:12%}
+  }
+
+  /* ---------- 三本線のボタン ---------- */
+  .menu{
+    flex:none;width:46px;height:46px;border-radius:50%;cursor:pointer;display:grid;place-content:center;gap:5px;
+    background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(244,237,239,.55));border:1.5px solid var(--edge);
+    box-shadow:inset 0 -3px 6px rgba(160,140,170,.18), 0 12px 20px -10px rgba(70,60,90,.45);
+  }
+  .menu i{display:block;width:18px;height:1.6px;border-radius:2px;background:#8C8189}
+
+  /* ---------- 初期設定のシート ---------- */
+  .sheet{
+    position:fixed;inset:0;z-index:20;overflow-y:auto;overscroll-behavior:contain;
+    background:rgba(236,222,216,.55);
+    -webkit-backdrop-filter:blur(26px) saturate(1.3);backdrop-filter:blur(26px) saturate(1.3);
+    transform:translateX(104%);visibility:hidden;
+    transition:transform .55s cubic-bezier(.16,1,.3,1), visibility 0s linear .55s;
+  }
+  .sheet.open{transform:none;visibility:visible;transition:transform .55s cubic-bezier(.16,1,.3,1), visibility 0s}
+  .sheet .inner{max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 16px max(40px,env(safe-area-inset-bottom))}
+  .sheet .top{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 18px 10px}
+  .sheet .top h2{font-family:"Cormorant Garamond","Shippori Mincho",serif;font-weight:500;font-size:20px;letter-spacing:.12em;color:#6E6672}
+  .close{width:46px;height:46px;border-radius:50%;cursor:pointer;font-size:20px;line-height:1;color:#8C8189;
+    background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(244,237,239,.55));border:1.5px solid var(--edge);
+    box-shadow:inset 0 -3px 6px rgba(160,140,170,.18), 0 12px 20px -10px rgba(70,60,90,.45)}
+
+  .group{margin-bottom:12px;border-radius:28px;
+    background:linear-gradient(180deg, rgba(255,255,255,.72), rgba(244,237,239,.5));border:1.5px solid var(--edge);
+    box-shadow:0 18px 26px -18px rgba(70,60,90,.45)}
+  .group summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;border-radius:28px}
+  .group summary::-webkit-details-marker{display:none}
+  .group .gi{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;color:#fff;background:var(--g);flex:none;
+    box-shadow:inset 0 2px 4px rgba(255,255,255,.45), 0 8px 14px -8px var(--c)}
+  .group .gi svg{width:20px;height:20px}
+  .group .gn{flex:1;font-weight:700;font-size:15.5px}
+  .chip-s{font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.8);color:#8C8189;border:1px solid var(--edge)}
+  .chip-s.ok{background:rgba(125,203,203,.25);color:#3E8E8E}
+  .chev{width:10px;height:10px;border-right:1.8px solid #A59FA5;border-bottom:1.8px solid #A59FA5;transform:rotate(45deg);transition:transform .3s;margin:0 4px 4px}
+  .group[open] .chev{transform:rotate(225deg);margin-top:6px}
+  .group .body{padding:4px 16px 18px;display:grid;gap:14px}
+
+  .f{display:grid;gap:7px}
+  .f > label,.f > .lb{font-size:12.5px;font-weight:700;color:var(--ink-soft);padding-left:4px}
+  .f input[type=text],.f input[type=url],.f input[type=password],.f input[type=number],.f input[type=time],.f select,.f textarea{
+    width:100%;min-height:48px;padding:12px 16px;border-radius:18px;font-size:15px;
+    background:rgba(255,255,255,.78);border:1.5px solid var(--edge);
+    box-shadow:inset 0 2px 6px rgba(160,140,170,.16);outline:none;appearance:none;-webkit-appearance:none
+  }
+  .f textarea{min-height:84px;resize:vertical;line-height:1.6}
+  .f input:focus,.f select:focus,.f textarea:focus{border-color:var(--purple-hi);box-shadow:inset 0 2px 6px rgba(160,140,170,.16),0 0 0 3px rgba(124,104,238,.18)}
+  .f select{background-image:linear-gradient(45deg,transparent 50%,#A59FA5 50%),linear-gradient(135deg,#A59FA5 50%,transparent 50%);
+    background-position:calc(100% - 22px) 52%,calc(100% - 16px) 52%;background-size:6px 6px;background-repeat:no-repeat;padding-right:40px}
+  .at{position:relative}.at input{padding-left:34px!important}
+  .at::before{content:"@";position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#A59FA5;font-weight:700}
+  .row2{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+  .row2 span{color:#A59FA5}
+  .hint{font-size:12px;color:#8C8189;line-height:1.6;padding-left:4px}
+
+  .connect{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border-radius:999px;cursor:pointer;
+    font-weight:700;font-size:15px;color:#fff;border:1.5px solid rgba(255,255,255,.5);background:var(--g);
+    box-shadow:inset 0 3px 4px rgba(255,255,255,.4), inset 0 -6px 12px rgba(0,0,0,.15), 0 16px 22px -12px var(--c)}
+  .connect svg{width:20px;height:20px}
+  .connect.done{background:linear-gradient(180deg,#fff,var(--pill));color:var(--ink);border-color:var(--edge)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button{height:40px;padding:0 16px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;color:var(--ink-soft);
+    background:rgba(255,255,255,.75);border:1.5px solid var(--edge);box-shadow:0 8px 14px -10px rgba(70,60,90,.4)}
+  .chips button[aria-pressed="true"]{color:#fff;border-color:rgba(255,255,255,.5);background:linear-gradient(180deg,var(--purple-hi),var(--purple));
+    box-shadow:inset 0 2px 3px rgba(255,255,255,.45), 0 10px 16px -8px rgba(124,104,238,.8)}
+
+  .sw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sw .t{font-size:14.5px;font-weight:700}
+  .sw .t small{display:block;font-size:12px;color:#8C8189;font-weight:500;margin-top:2px}
+  .toggle{flex:none;position:relative;width:60px;height:34px;border-radius:999px;cursor:pointer;border:1.5px solid var(--edge);
+    background:rgba(255,255,255,.6);box-shadow:inset 0 2px 6px rgba(160,140,170,.25);transition:background .3s}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+    box-shadow:0 4px 8px rgba(70,60,90,.3);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+  .toggle[aria-checked="true"]{background:linear-gradient(180deg,var(--purple-hi),var(--purple))}
+  .toggle[aria-checked="true"]::after{transform:translateX(26px)}
+
+  .save{width:100%;height:60px;margin-top:10px;border-radius:999px;cursor:pointer;font-size:17px;font-weight:700;color:#fff;letter-spacing:.05em;
+    border:1.5px solid rgba(255,255,255,.55);background:linear-gradient(180deg,var(--purple-hi) 0%,var(--purple) 75%);
+    box-shadow:inset 0 3px 4px rgba(255,255,255,.5), inset 0 -6px 12px rgba(60,40,170,.3), 0 24px 30px -14px rgba(124,104,238,.85)}
+
+  /* ---------- はじめての登録 ---------- */
+  .join{display:grid;gap:14px;padding:8px 4px 4px}
+  .join[hidden]{display:none}
+  .is-join .drop{display:none}
+  .menu[hidden]{display:none}
+  .sn.off .ic{opacity:.45}
+
+  /* 下書き：その場で直せる */
+  .draft textarea{width:100%;min-height:96px;border:0;background:transparent;resize:vertical;font-size:14.5px;line-height:1.7;outline:none;color:var(--ink)}
+  .draft .hd{align-items:center;gap:8px}
+  .draft .hd small{font-size:12px;color:#8C8189}
+
+  /* 予約と投稿の一覧 */
+  .plist{display:grid;gap:8px}
+  .plist li{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.7);border:1px solid var(--edge);font-size:14px}
+  .plist .st{flex:none;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(124,104,238,.12);color:var(--purple)}
+  .plist .st.done{background:rgba(125,203,203,.25);color:#3E8E8E}
+  .plist .st.check{background:rgba(252,194,186,.5);color:#B5524A}
+  .plist a{margin-left:auto;color:var(--purple);font-weight:700;text-decoration:none}
+  .plist .err{display:block;font-size:12px;color:#B5524A;margin-top:2px}
+  .unlink{height:44px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;color:#8C8189;background:rgba(255,255,255,.7);border:1.5px solid var(--edge)}
+
+  .foot{display:flex;justify-content:center;gap:22px;margin-top:22px}
+  .foot a{font-size:12.5px;color:#8C8189;text-decoration:none}
+</style>
+</head>
+<body>
+  <div class="deco bubble a" aria-hidden="true"></div>
+  <div class="deco bubble b" aria-hidden="true"></div>
+  <div class="deco glow" aria-hidden="true"></div>
+
+  <main class="wrap" id="app">
+    <header class="me">
+      <div class="names"><span id="shopName">Hair Salon Lumière 恵比寿店</span><span id="staffName">みさき</span></div>
+      <button class="menu" type="button" id="menuBtn" aria-label="初期設定をひらく" aria-expanded="false" aria-controls="settings"><i></i><i></i><i></i></button>
+    </header>
+
+    <section class="panel">
+      <form class="join" id="join" hidden>
+        <div class="f"><label for="joinCode">お店の番号</label><input id="joinCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6けた"></div>
+        <div class="f"><label for="joinStaff">お名前</label><input id="joinStaff" type="text" maxlength="20" placeholder="例：みさき"></div>
+        <button class="save" type="submit">この端末を登録</button>
+      </form>
+      <label class="drop" id="drop" aria-label="写真・動画を入れる">
+        <div class="plus" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>
+        </div>
+        <input id="file" type="file" accept="image/*,video/*" multiple aria-label="写真・動画を選ぶ">
+      </label>
+
+      <div class="shots" id="shots"></div>
+
+      <div class="where">
+        <div class="sns" id="sns"></div>
+      </div>
+
+      <div class="drafts" id="drafts">
+        <div id="draftList"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="dock" id="dock">
+    <button class="go" type="button" id="go">予約する</button>
+  </div>
+
+  <aside class="sheet" id="settings" aria-label="初期設定" aria-hidden="true">
+    <div class="inner">
+      <div class="top">
+        <h2>初期設定</h2>
+        <button class="close" type="button" id="closeBtn" aria-label="とじる">×</button>
+      </div>
+      <form id="setForm" autocomplete="off"></form>
+      <nav class="foot"><a href="privacy.html">プライバシーポリシー</a><a href="data-deletion.html">データの削除</a></nav>
+    </div>
+  </aside>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script>
+const SNS = [
+  {id:'ig', name:'Instagram', rule:'長め・タグ10個前後', c:'#D9449A', g:'linear-gradient(135deg,#FEC564,#F2575F 40%,#D9449A 65%,#8B4BE0)',
+   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>'},
+  {id:'x', name:'X', rule:'140字以内・短く', c:'#1F1F2A', g:'linear-gradient(135deg,#4A4A5E,#14141C)',
+   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 4l14 16M19 4L5 20"/></svg>'},
+  {id:'th', name:'Threads', rule:'会話っぽく1〜3行', c:'#2A2A36', g:'linear-gradient(135deg,#5A5A70,#1B1B24)',
+   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.6"/><path d="M15.6 12v1.6a2.6 2.6 0 0 0 5.2 0V12a8.8 8.8 0 1 0-3.4 6.9"/></svg>'},
+  {id:'fb', name:'Facebook', rule:'お知らせ調・丁寧に', c:'#1877F2', g:'linear-gradient(135deg,#5AA2FF,#1565E0)',
+   svg:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.6 21v-7.4h2.5l.4-3h-2.9V8.8c0-.9.3-1.5 1.5-1.5h1.6V4.6c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.2H8v3h2.6V21z"/></svg>'},
+  {id:'tt', name:'TikTok', rule:'縦動画・1行で引く', c:'#1A1A24', g:'linear-gradient(135deg,#25F4EE -10%,#1A1A24 45%,#1A1A24 60%,#FE2C55 115%)',
+   svg:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 3c.3 2.2 1.8 3.8 4 4v3a7 7 0 0 1-4-1.3V15a5.5 5.5 0 1 1-5.5-5.5c.3 0 .6 0 .9.1v3.1a2.5 2.5 0 1 0 1.6 2.3V3z"/></svg>'},
+  {id:'pin', name:'Pinterest', rule:'検索される題名', c:'#E60023', g:'linear-gradient(135deg,#FF5A6E,#D1001F)',
+   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M11 13l-2.5 8"/><path d="M8.6 14.6A5.5 5.5 0 1 1 12 15.8c-1.5 0-2.4-.8-2.4-.8"/></svg>'},
+  {id:'sb', name:'サロンボード', rule:'題名25字・絵文字なし', c:'#E8506A', g:'linear-gradient(135deg,#FF8A5B,#E8506A 60%,#C93C7E)',
+   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h4"/></svg>'},
+];
+// ---------- つなぎ先 ----------
+// config.js に GAS の URL があれば本番、なければ見本（いままでの動き）
+const CFG = window.APP_CONFIG || {};
+const LIVE = !!CFG.GAS_URL;
+const LIVE_SNS = ['ig'];            // いま本当に投稿できる SNS
+
+const store = { get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }, set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }, del(k){ try{ localStorage.removeItem(k) }catch(e){} } };
+const $ = s => document.querySelector(s);
+const app = $('#app'), shots = $('#shots'), snsBox = $('#sns'), drafts = $('#drafts'), list = $('#draftList');
+
+let ME = null;                       // サーバーから来た情報（お店・本人・つながり・次の空き）
+const picked = new Set(JSON.parse(store.get('pickedSns') || (LIVE ? '["ig"]' : '["ig","sb"]')));
+const media = [];
+const captions = {};                 // SNS ごとの下書き（直したもの）
+
+async function api(action, data={}){
+  const res = await fetch(CFG.GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify({ action, token: store.get('deviceToken'), ...data }) });
+  const out = await res.json();
+  if(!out.ok){
+    if(out.error === 'not_registered'){ store.del('deviceToken'); showJoin(); }
+    throw new Error(out.error || 'エラー');
+  }
+  return out;
+}
+
+const connected = id => !LIVE || !!(ME && ME.connected && ME.connected[id]);
+
+// ---------- SNS のアイコン ----------
+const FLOAT = [
+  {delay:560, dy:130, dx:-10, rot:-6, dur:2.3},
+  {delay:200, dy:160, dx:  8, rot: 5, dur:2.6},
+  {delay:920, dy:110, dx: -6, rot:-3, dur:2.2},
+  {delay:380, dy:180, dx: 12, rot: 7, dur:2.8},
+  {delay:1150,dy:140, dx: -8, rot:-5, dur:2.4},
+  {delay:720, dy:120, dx:  6, rot: 4, dur:2.5},
+  {delay:300, dy:170, dx:-12, rot:-7, dur:2.3},
+];
+const floatStyle = i => { const f = FLOAT[i % FLOAT.length];
+  return `--delay:${f.delay}ms;--dy:${f.dy}px;--dx:${f.dx}px;--rot:${f.rot}deg;--dur:${f.dur}s`; };
+
+function drawIcons(){
+  snsBox.innerHTML = SNS.map((s,i)=>`
+    <button class="sn${connected(s.id)?'':' off'}" type="button" data-id="${s.id}" aria-label="${s.name}" title="${s.name}" aria-pressed="${picked.has(s.id) && connected(s.id)}" style="--c:${s.c};--g:${s.g};${floatStyle(i)}">
+      <span class="ic">${s.svg}<span class="ok" aria-hidden="true">✓</span></span>
+    </button>`).join('');
+}
+
+snsBox.addEventListener('click', e=>{
+  const b = e.target.closest('.sn'); if(!b) return;
+  const id = b.dataset.id;
+  if(!connected(id)){
+    toast(LIVE_SNS.includes(id) ? '右上の三本線から、つないでください' : 'この SNS は準備中です');
+    return;
+  }
+  picked.has(id) ? picked.delete(id) : picked.add(id);
+  b.setAttribute('aria-pressed', picked.has(id));
+  store.set('pickedSns', JSON.stringify([...picked]));
+  render();
+});
+
+// ---------- 写真 ----------
+function addFiles(files){
+  [...files].forEach(f=>{
+    if(!/^(image|video)\//.test(f.type)) return;
+    if(LIVE && f.type.startsWith('video')){ toast('動画は準備中です。いまは写真だけ入れられます'); return; }
+    media.push({file:f, url:URL.createObjectURL(f), video:f.type.startsWith('video')});
+  });
+  render();
+}
+
+// SNS ごとの下書き（いまは型どおり。AI の下書きは、このあとつなぐ）
+function draftFor(id){
+  if(captions[id] !== undefined) return captions[id];
+  const st = (ME && ME.settings) || {};
+  const shop = (ME && ME.shop) || '';
+  const lines = [];
+  if(id==='ig'){
+    lines.push(`${shop}です。`);
+    lines.push('今日のスタイルをご紹介します。');
+    if(st.always) lines.push('', st.always);
+    if(st.igTags) lines.push('', st.igTags);
+  } else {
+    lines.push(`${shop}です。`);
+    if(st.always) lines.push(st.always);
+  }
+  return lines.join('\n');
+}
+
+function render(){
+  app.classList.toggle('has-media', media.length>0);
+  shots.innerHTML = media.map((m,i)=>`
+    <figure class="shot">
+      ${m.video ? `<video src="${m.url}" muted playsinline loop autoplay></video><span class="tag">動画・自動で編集します</span>` : `<img src="${m.url}" alt="入れた写真 ${i+1}">`}
+      <button class="x" type="button" data-i="${i}" aria-label="この${m.video?'動画':'写真'}を外す">×</button>
+    </figure>`).join('') + (media.length ? `
+    <label class="add-more"><b>＋</b>追加<input type="file" accept="${LIVE?'image/jpeg,image/png,image/heic,image/webp':'image/*,video/*'}" multiple aria-label="写真を追加"></label>` : '');
+
+  const chosen = SNS.filter(s=>picked.has(s.id) && connected(s.id));
+  drafts.classList.toggle('on', media.length>0 && chosen.length>0);
+  list.innerHTML = chosen.map(s=>`
+    <article class="draft" style="--g:${s.g}">
+      <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[s.id] ? `<small>@${esc(ME.connected[s.id].username)}</small>`:''}</div>
+      ${LIVE ? `<textarea data-cap="${s.id}" aria-label="${s.name} の文">${esc(draftFor(s.id))}</textarea>`
+             : `<div class="line"></div><div class="line"></div><div class="line"></div>`}
+    </article>`).join('');
+
+  $('#dock').classList.toggle('on', media.length>0);
+  const go = $('#go');
+  go.disabled = chosen.length===0;
+  const when = LIVE ? (ME && ME.next ? `${ME.next} に予約` : '予約する') : '今日 14:40 に予約';
+  go.textContent = chosen.length ? when : '載せる先をタップ';
+}
+
+list.addEventListener('input', e=>{ const t = e.target.closest('[data-cap]'); if(t) captions[t.dataset.cap] = t.value; });
+
+shots.addEventListener('click', e=>{
+  const x = e.target.closest('.x'); if(!x) return;
+  e.preventDefault();
+  const [m] = media.splice(+x.dataset.i,1); URL.revokeObjectURL(m.url);
+  render();
+});
+document.addEventListener('change', e=>{ if(e.target.type==='file' && e.target.closest('.panel')){ addFiles(e.target.files); e.target.value=''; } });
+
+const drop = $('#drop');
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop', e=>addFiles(e.dataTransfer.files));
+
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),3000)}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/** Instagram の決まりに合わせる：JPEG・横は最大1440・たて横の比率は 4:5〜1.91:1（はみ出す分は中央で切る） */
+async function toInstagramJpeg(file){
+  const bmp = await createImageBitmap(file);
+  let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
+  const r = sw / sh;
+  if(r < 0.8){ const nh = sw / 0.8; sy = (sh - nh) / 2; sh = nh; }
+  else if(r > 1.91){ const nw = sh * 1.91; sx = (sw - nw) / 2; sw = nw; }
+  const scale = Math.min(1, 1440 / sw);
+  const c = document.createElement('canvas');
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  c.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.88);
+}
+
+$('#go').addEventListener('click', async ()=>{
+  if(!LIVE){ toast('見本の画面なので、まだ予約はされません'); return; }
+  const go = $('#go'); go.disabled = true; go.textContent = '予約しています…';
+  const sns = SNS.filter(s=>picked.has(s.id) && connected(s.id)).map(s=>s.id);
+  const done = [];
+  try{
+    for(const m of media.filter(m=>!m.video)){
+      const image = await toInstagramJpeg(m.file);
+      const out = await api('schedule', { sns, image, caption: draftFor('ig') });
+      ME = out; done.push(out.label);
+    }
+    media.splice(0).forEach(m=>URL.revokeObjectURL(m.url));
+    Object.keys(captions).forEach(k=>delete captions[k]);
+    toast(`${done.join('・')} に予約しました`);
+  }catch(err){
+    toast(done.length ? `${done.length}件予約しました。のこりはできませんでした：${err.message}` : `予約できませんでした：${err.message}`);
+  }
+  paintMe(); render();
+});
+
+// ---------- 初期設定 ----------
+const STORE_ICON = {id:'shop', name:'お店', c:'#7C68EE', g:'linear-gradient(135deg,#AE82EF,#7C68EE)',
+  svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-1.5-5h-13z"/><path d="M5 10v9h14v-9M10 19v-5h4v5"/></svg>'};
+const TIME_ICON = {id:'time', name:'投稿のしかた', c:'#5FB3B3', g:'linear-gradient(135deg,#A6DCDC,#5FB3B3)',
+  svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>'};
+const LIST_ICON = {id:'list', name:'予約と投稿', c:'#C77EB5', g:'linear-gradient(135deg,#FCC2BA,#C0A2D7)',
+  svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>'};
+const sn = id => SNS.find(s=>s.id===id);
+
+const fText = (id,label,ph='',type='text',val='') =>
+  `<div class="f"><label for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" placeholder="${ph}" value="${esc(val)}"></div>`;
+const fAt = (id,label,ph) =>
+  `<div class="f"><label for="${id}">${label}</label><div class="at"><input id="${id}" name="${id}" type="text" placeholder="${ph}"></div></div>`;
+const fArea = (id,label,ph) =>
+  `<div class="f"><label for="${id}">${label}</label><textarea id="${id}" name="${id}" placeholder="${ph}"></textarea></div>`;
+const fSelect = (id,label,opts,sel) =>
+  `<div class="f"><label for="${id}">${label}</label><select id="${id}" name="${id}">${opts.map(o=>`<option${o===sel?' selected':''}>${o}</option>`).join('')}</select></div>`;
+const fChips = (id,label,opts,on,multi=true) =>
+  `<div class="f"><span class="lb" id="${id}-lb">${label}</span><div class="chips" role="group" aria-labelledby="${id}-lb" data-name="${id}" data-multi="${multi}">${opts.map(o=>`<button type="button" aria-pressed="${on.includes(o)}">${o}</button>`).join('')}</div></div>`;
+const fSwitch = (id,title,sub,on=false) =>
+  `<div class="sw"><span class="t" id="${id}-lb">${title}<small>${sub}</small></span><button type="button" class="toggle" role="switch" id="${id}" data-name="${id}" aria-checked="${on}" aria-labelledby="${id}-lb"></button></div>`;
+const hint = t => `<p class="hint">${t}</p>`;
+const soon = `<p class="hint">この SNS は、Instagram のあとにつなぎます（準備中）</p>`;
+const connectBtn = s => {
+  const c = LIVE && ME && ME.connected[s.id];
+  if(c) return `<button type="button" class="connect done" data-sns="${s.id}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>@${esc(c.username)} とつながっています</span></button>
+                <button type="button" class="unlink" data-unlink="${s.id}">つながりを外す</button>`;
+  return `<button type="button" class="connect" data-sns="${s.id}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>${s.name} とつなぐ</span></button>`;
+};
+const statusChip = id => {
+  if(!LIVE) return id==='sb' ? '未登録' : '未接続';
+  if(ME && ME.connected[id]) return 'つながっています';
+  return LIVE_SNS.includes(id) ? '未接続' : '準備中';
+};
+
+function postList(){
+  const ps = (ME && ME.posts) || [];
+  if(!ps.length) return hint('まだ予約はありません。写真を入れて「予約」を押すと、ここに出ます');
+  return `<ul class="plist">${ps.map(p=>`<li><span class="st ${p.status==='投稿済み'?'done':p.status==='要確認'?'check':''}">${esc(p.status)}</span>
+    <span>${esc(p.label)}${p.error?`<span class="err">${esc(p.error)}</span>`:''}</span>
+    ${p.permalink?`<a href="${esc(p.permalink)}" target="_blank" rel="noopener">見る</a>`:''}</li>`).join('')}</ul>`;
+}
+
+function groups(){
+  const st = (ME && ME.settings) || {};
+  return [
+    {icon:STORE_ICON, open:true, body:
+      fText('shopName','店名','','text', st.shopName || (ME && ME.shop) || 'Hair Salon Lumière 恵比寿店') +
+      fText('bookUrl','予約ページのURL','https://beauty.hotpepper.jp/…','url', st.bookUrl||'') +
+      fChips('tone','文の雰囲気',['やわらか','上品','元気','シンプル'],[st.tone||'上品'],false) +
+      fArea('always','いつも入れる言葉','例：ご予約はプロフィールのリンクから') +
+      fText('never','使わない言葉','例：激安、絶対','text', st.never||'')},
+    {icon:TIME_ICON, body:
+      `<div class="f"><span class="lb">投稿する時間</span><div class="row2"><input aria-label="はじまり" type="time" name="start" value="${esc(st.start||'10:00')}"><span>〜</span><input aria-label="おわり" type="time" name="end" value="${esc(st.end||'20:00')}"></div></div>` +
+      fSelect('gap','間隔',['20分','30分','40分','60分','90分','120分'], st.gap||'40分') +
+      fText('max','1日の上限（件）','','number', st.max||'20') +
+      fSwitch('auto','おまかせ','写真を入れたら予約まで自動で', st.auto==='true')},
+    ...(LIVE ? [{icon:LIST_ICON, chip: (ME && ME.posts && ME.posts.length) ? `${ME.posts.length}件` : '', body: postList()}] : []),
+    {icon:sn('ig'), body:
+      connectBtn(sn('ig')) +
+      hint('プロアカウント（ビジネスかクリエイター）でつないでください') +
+      fChips('igType','投稿の形',['フィード','リール','ストーリーズ'],(st.igType||'フィード').split(',')) +
+      fArea('igTags','いつものハッシュタグ','#恵比寿美容室 #髪質改善')},
+    {icon:sn('fb'), body: connectBtn(sn('fb')) + (LIVE?soon:'') + fText('fbPage','投稿するページ','Hair Salon Lumière')},
+    {icon:sn('th'), body: connectBtn(sn('th')) + (LIVE?soon:hint('Instagram と同じアカウントでつながります')) + fAt('thUser','アカウント名','lumiere_ebisu')},
+    {icon:sn('x'), body: connectBtn(sn('x')) + (LIVE?soon:'') + fAt('xUser','アカウント名','lumiere_ebisu') + fText('xTags','いつものハッシュタグ（1〜2個）','#恵比寿美容室')},
+    {icon:sn('tt'), body: connectBtn(sn('tt')) + (LIVE?soon:'') + fAt('ttUser','アカウント名','lumiere_ebisu') +
+      fSelect('ttScope','公開する範囲',['みんな','フォロワー','自分だけ'],'みんな') + hint('TikTok の審査が終わるまでは「自分だけ」で投稿されます')},
+    {icon:sn('pin'), body: connectBtn(sn('pin')) + (LIVE?soon:'') + fText('pinBoard','ピンを入れるボード','ヘアスタイル') + fText('pinLink','ピンのリンク先','予約ページのURLと同じ','url')},
+    {icon:sn('sb'), body:
+      (LIVE ? hint('サロンボードは、いまの仕組み（Muse）で投稿しています。ここでの登録は準備中です') : '') +
+      fText('sbId','ログインID','') +
+      `<div class="f"><label for="sbPw">パスワード</label><input id="sbPw" type="password" autocomplete="new-password"></div>` +
+      hint('パスワードは安全な保管庫にだけ入れて、この端末や画面には残しません') +
+      fText('sbStaff','ブログの投稿者（スタイリスト名）','みさき') +
+      fSelect('sbCat','いつものカテゴリー',['おすすめスタイル','ヘアアレンジ','ヘアケア','キャンペーン','お知らせ','美容情報'],'おすすめスタイル') +
+      fArea('sbFoot','末尾に入れる定型文','例：Hair Salon Lumière 恵比寿店／恵比寿駅 徒歩3分')},
+  ];
+}
+
+function drawSettings(){
+  const openIds = [...document.querySelectorAll('.group[open]')].map(d=>d.dataset.id);
+  const st = (ME && ME.settings) || {};
+  $('#setForm').innerHTML = groups().map(g=>{
+    const chip = g.chip !== undefined ? g.chip : (['shop','time','list'].includes(g.icon.id) ? '' : statusChip(g.icon.id));
+    const isOpen = openIds.length ? openIds.includes(g.icon.id) : g.open;
+    return `<details class="group" data-id="${g.icon.id}"${isOpen?' open':''} style="--g:${g.icon.g};--c:${g.icon.c}">
+      <summary><span class="gi">${g.icon.svg}</span><span class="gn">${g.icon.name}</span>${chip?`<span class="chip-s${chip==='つながっています'?' ok':''}">${chip}</span>`:''}<span class="chev" aria-hidden="true"></span></summary>
+      <div class="body">${g.body}</div>
+    </details>`;}).join('') + `<button class="save" type="submit">保存する</button>`;
+  // テキストエリアの中身（value 属性では入らないもの）
+  ['always','igTags'].forEach(k=>{ const el = document.getElementById(k); if(el && st[k]) el.value = st[k]; });
+}
+
+function readSettings(){
+  const f = $('#setForm'), out = {};
+  f.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{ out[el.name] = el.value; });
+  f.querySelectorAll('.chips[data-name]').forEach(box=>{
+    out[box.dataset.name] = [...box.querySelectorAll('button[aria-pressed="true"]')].map(b=>b.textContent).join(',');
+  });
+  f.querySelectorAll('.toggle[data-name]').forEach(t=>{ out[t.dataset.name] = t.getAttribute('aria-checked'); });
+  return out;
+}
+
+const sheet = $('#settings'), menuBtn = $('#menuBtn');
+function openSheet(on){
+  if(on) drawSettings();
+  sheet.classList.toggle('open', on);
+  sheet.setAttribute('aria-hidden', !on);
+  menuBtn.setAttribute('aria-expanded', on);
+  document.body.style.overflow = on ? 'hidden' : '';
+  (on ? $('#closeBtn') : menuBtn).focus({preventScroll:true});
+}
+menuBtn.addEventListener('click', ()=>openSheet(true));
+$('#closeBtn').addEventListener('click', ()=>openSheet(false));
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && sheet.classList.contains('open')) openSheet(false); });
+
+$('#setForm').addEventListener('click', async e=>{
+  const chip = e.target.closest('.chips button');
+  if(chip){
+    const box = chip.parentElement;
+    if(box.dataset.multi==='false') box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b===chip));
+    else chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed')!=='true');
+    return;
+  }
+  const t = e.target.closest('.toggle');
+  if(t){ t.setAttribute('aria-checked', t.getAttribute('aria-checked')!=='true'); return; }
+
+  const un = e.target.closest('[data-unlink]');
+  if(un){
+    if(un.dataset.confirm !== 'yes'){ un.dataset.confirm='yes'; un.textContent = 'もう一度押すと外れます'; return; }
+    try{ ME = await api('igDisconnect'); picked.delete('ig'); toast('つながりを外しました'); paintMe(); drawSettings(); render(); }
+    catch(err){ toast(err.message); }
+    return;
+  }
+  const c = e.target.closest('.connect');
+  if(c && !c.classList.contains('done')){
+    if(!LIVE){ toast('つなぐ仕組みは、次の段階で作ります'); return; }
+    if(c.dataset.sns !== 'ig'){ toast('この SNS は準備中です'); return; }
+    try{ c.disabled = true; const out = await api('igStart'); location.href = out.url; }
+    catch(err){ c.disabled = false; toast(err.message); }
+  }
+});
+$('#setForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const pw = document.getElementById('sbPw'); if(pw) pw.value = '';   // パスワードはどこにも送らない
+  if(!LIVE){ toast('保存しました（見本なので、まだ送っていません）'); return; }
+  try{ ME = await api('saveSettings', { settings: readSettings() }); paintMe(); render(); toast('保存しました'); }
+  catch(err){ toast(err.message); }
+});
+
+// ---------- はじめての登録・開いたとき ----------
+function showJoin(){
+  app.classList.add('is-join');
+  $('#join').hidden = false;
+  $('#shopName').textContent = 'はじめに、この端末を登録します';
+  $('#staffName').textContent = '';
+  menuBtn.hidden = true;
+}
+$('#join').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  try{
+    const res = await fetch(CFG.GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action:'join', code: $('#joinCode').value, staff: $('#joinStaff').value }) });
+    const out = await res.json();
+    if(!out.ok) throw new Error(out.error);
+    store.set('deviceToken', out.token);
+    app.classList.remove('is-join'); $('#join').hidden = true; menuBtn.hidden = false;
+    await load();
+    toast('登録しました。次からは開くだけで使えます');
+  }catch(err){ toast(err.message); }
+  btn.disabled = false;
+});
+
+function paintMe(){
+  if(!ME) return;
+  $('#shopName').textContent = ME.shop;
+  $('#staffName').textContent = ME.staff;
+  drawIcons();
+}
+
+async function load(){
+  if(!LIVE){ drawIcons(); render(); return; }
+  if(!store.get('deviceToken')){ showJoin(); return; }
+  try{ ME = await api('me'); paintMe(); render(); }
+  catch(err){ if(err.message !== 'not_registered') toast('読みこめませんでした：' + err.message); }
+}
+load();
+</script>
+</body>
+</html>
