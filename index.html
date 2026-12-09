@@ -645,7 +645,6 @@ function groups(){
     {icon:STORE_ICON, open:true, body:
       fText('shopName','店名','','text', st.shopName || (ME && ME.shop) || 'Hair Salon Lumière 恵比寿店') +
       fText('bookUrl','予約ページのURL','https://beauty.hotpepper.jp/…','url', st.bookUrl||'') +
-      fChips('tone','文の雰囲気',['やわらか','上品','元気','シンプル'],[st.tone||'上品'],false) +
       fArea('always','いつも入れる言葉','例：ご予約はプロフィールのリンクから') +
       fText('never','使わない言葉','例：激安、絶対','text', st.never||'')},
     {icon:TIME_ICON, body:
