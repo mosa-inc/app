@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>はじめての設定｜Salon Post</title>
+<link rel="stylesheet" href="legal.css">
+<style>
+  ol.steps{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:14px;counter-reset:s}
+  ol.steps > li{counter-increment:s;position:relative;padding:18px 18px 18px 64px;border-radius:24px;
+    background:rgba(255,255,255,.72);border:1.5px solid rgba(255,255,255,.85);box-shadow:0 16px 26px -18px rgba(60,50,80,.45)}
+  ol.steps > li::before{content:counter(s);position:absolute;left:16px;top:16px;width:34px;height:34px;border-radius:50%;
+    display:grid;place-items:center;color:#fff;font-weight:700;background:linear-gradient(180deg,#AE82EF,#7C68EE);
+    box-shadow:inset 0 2px 3px rgba(255,255,255,.5)}
+  ol.steps h2{margin:0 0 4px;font-size:16px}
+  ol.steps p{margin:4px 0 0;font-size:14.5px}
+  .who{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;margin-left:6px;vertical-align:2px;
+    background:rgba(124,104,238,.12);color:#7C68EE}
+  .path{font-weight:700}
+  .note{font-size:13px;color:#6E6672}
+</style>
+</head>
+<body>
+<main>
+  <h1>はじめての設定</h1>
+  <p class="meta">お店で使いはじめるときに、1回だけ行います。</p>
+
+  <ol class="steps">
+    <li>
+      <h2>Instagram をプロアカウントにする<span class="who">店長</span></h2>
+      <p>Instagram アプリで <span class="path">プロフィール → 右上の三本線 → アカウントの種類とツール → プロアカウントに切り替える</span> → ジャンル（例：美容室）→「ビジネス」。</p>
+      <p class="note">無料です。あとから個人アカウントにもどせます。アカウントは「公開」になります。</p>
+    </li>
+    <li>
+      <h2>この端末を登録する<span class="who">スタッフ全員</span></h2>
+      <p>スマホで <a href="./">mosa-inc.github.io/app</a> を開き、<span class="path">共有ボタン → ホーム画面に追加</span>。ホーム画面のアイコンから開いて、お店の番号（6けた）と名前を入れます。</p>
+      <p class="note">iPhone は、先にホーム画面に追加してから登録してください。次からはアイコンを開くだけで使えます。</p>
+    </li>
+    <li>
+      <h2>Instagram をつなぐ<span class="who">店長</span></h2>
+      <p>アプリの <span class="path">右上の三本線 → Instagram →「Instagram とつなぐ」</span>。Instagram のログイン画面でお店のアカウントにログインして、許可します。</p>
+      <p class="note">パスワードはこのアプリには入りません。外したいときは同じ場所の「つながりを外す」。</p>
+    </li>
+    <li>
+      <h2>テスターの招待を承認する（いまだけ）<span class="who">店長</span></h2>
+      <p>Instagram の審査が終わるまでのあいだだけ必要です。Instagram アプリで <span class="path">設定 → ウェブサイトのアクセス許可 → アプリとウェブサイト → テスターへの招待</span> を開いて「承認」。</p>
+    </li>
+    <li>
+      <h2>写真を入れて予約する<span class="who">スタッフ</span></h2>
+      <p>＋を押して写真を選ぶ → 載せる先のアイコンを確認 → 文を見て、紫のボタンで予約。時間になると自動で投稿されます。</p>
+    </li>
+  </ol>
+
+  <p class="back"><a href="./">アプリにもどる</a></p>
+</main>
+<script src="operator.js"></script>
+</body>
+</html>
