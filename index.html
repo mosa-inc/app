@@ -120,7 +120,9 @@
   }
   .sn .ic svg{width:27px;height:27px}
   .sn .ic svg.fb,.sn .ic svg.pin{width:40px;height:40px}
-  .sn .ic svg.sb,.mini svg.sb,.gi svg.sb{width:100%;height:100%}
+  /* サロンボードは公式アイコンの画像（App Store）をそのまま使う。12/09 まなさん：とりあえず公式で */
+  img.sb{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}
+  .connect img.sb{width:24px;height:24px;border-radius:7px}
   svg.tt{filter:drop-shadow(-1.2px -1px 0 #25F4EE) drop-shadow(1.2px 1px 0 #FE2C55)}
   .sn[aria-pressed="true"] .ic{
     transform:translateY(-3px);
@@ -388,7 +390,7 @@ const SNS = [
   {id:'pin', name:'Pinterest', rule:'検索される題名', c:'#E60023', g:'linear-gradient(180deg,#FF2A4A,#E60023)',
    svg:'<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="pinM"><circle cx="12" cy="12" r="11.6" fill="#fff"/><path d="M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.688 0 1.029-.653 2.567-.992 3.992-.285 1.193.6 2.165 1.775 2.165 2.128 0 3.768-2.245 3.768-5.487 0-2.861-2.063-4.869-5.008-4.869-3.41 0-5.409 2.562-5.409 5.199 0 1.033.394 2.143.889 2.741.099.12.112.225.085.345-.09.375-.293 1.199-.334 1.363-.053.225-.172.271-.401.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.354-.629-2.758-1.379l-.749 2.848c-.269 1.045-1.004 2.352-1.498 3.146 1.123.345 2.306.535 3.55.535 6.607 0 11.985-5.365 11.985-11.987C23.97 5.39 18.592.026 11.985.026L12.017 0z" fill="#000"/></mask></defs><rect width="24" height="24" fill="currentColor" mask="url(#pinM)"/></svg>'},
   {id:'sb', name:'サロンボード', rule:'題名25字・絵文字なし', c:'#6E9BC5', g:'linear-gradient(180deg,#6E9BC5,#6E9BC5)',
-   svg:'<svg class="sb" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 3.2Q12 1.5 20.7 3.2Q22 10.5 20.6 16.2Q18.4 20.4 12 22.3Q5.6 20.4 3.4 16.2Q2 10.5 3.3 3.2Z" fill="#fff"/><g fill="none" stroke-width="1.9" stroke-linejoin="round"><path d="M16.4 6.6Q14.6 4.9 11.6 4.9Q7 5 7 7.8Q7 9 7.9 9.4" stroke="#B01F24"/><path d="M7.9 9.4H13.7Q16.2 9.4 16.2 11.3Q16.2 13.2 13.7 13.2H7.6" stroke="#73478F"/><path d="M7.6 10.2V17.3H14.5Q17.3 17.3 17.3 15.25Q17.3 13.2 14.5 13.2H9" stroke="#009FD8"/></g></svg>'},
+   svg:'<img class="sb" src="sb-icon.png" alt="" aria-hidden="true">'},
 ];
 // ---------- つなぎ先 ----------
 // config.js に GAS の URL があれば本番、なければ見本（いままでの動き）
