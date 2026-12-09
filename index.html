@@ -175,10 +175,13 @@
   .when svg{width:24px;height:24px}
   .when.set{color:#fff;background:linear-gradient(180deg,var(--teal),#5FB3B3)}
   .when input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;pointer-events:none}
-  /* 自分のアカウント：アイコンの左下に白い小さな丸 */
-  .sn.mine .ic::after{content:"";position:absolute;left:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;
-    background:radial-gradient(circle at 50% 38%, var(--purple) 0 3.2px, transparent 3.6px), radial-gradient(ellipse at 50% 108%, var(--purple) 0 6px, transparent 6.5px), #fff;
-    box-shadow:0 2px 5px rgba(60,50,80,.3)}
+  /* 選んだ SNS にアカウントが2つ（お店と自分）あるときだけ出る、アカウントの選択 */
+  .accs{display:grid;gap:10px;margin-top:18px}
+  .accs:empty{display:none}
+  .acc-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;animation:accIn .5s cubic-bezier(.16,1,.3,1)}
+  .acc-row .mini{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--g)}
+  .acc-row .mini svg{width:16px;height:16px}
+  @keyframes accIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .go:disabled{background:linear-gradient(180deg,#fff,var(--pill));color:var(--ink-soft);cursor:default}
 
   .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);z-index:30;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;
@@ -334,6 +337,7 @@
 
       <div class="where">
         <div class="sns" id="sns"></div>
+        <div class="accs" id="accs"></div>
       </div>
 
       <div class="drafts" id="drafts">
@@ -393,9 +397,10 @@ const $ = s => document.querySelector(s);
 const app = $('#app'), shots = $('#shots'), snsBox = $('#sns'), drafts = $('#drafts'), list = $('#draftList');
 
 let ME = null;                       // サーバーから来た情報（お店・本人・つながり・次の空き）
-// 載せる先は「SNS:だれの」で持つ（ig:shop＝お店の Instagram、ig:me＝自分の Instagram）
-const picked = new Set(JSON.parse(store.get('pickedSns') || (LIVE ? '["ig:shop","ig:me"]' : '["ig:shop","sb:shop"]'))
-  .map(k => k.includes(':') ? k : k + ':shop'));
+// 1) どの SNS に載せるか（アイコンは SNS ごとに1つ）
+const picked = new Set(JSON.parse(store.get('pickedSns') || (LIVE ? '["ig"]' : '["ig","sb"]')).map(k => k.split(':')[0]));
+// 2) その SNS にお店と自分の2つのアカウントがあるとき、どちらに載せるか（ig:shop／ig:me）
+const pickedAcc = new Set(JSON.parse(store.get('pickedAcc') || '["ig:shop","ig:me"]'));
 let customAt = null;                 // 時間を指定したとき（Date）
 const media = [];
 const captions = {};                 // SNS ごとの下書き（直したもの）
@@ -414,15 +419,33 @@ async function api(action, data={}){
 const connected = key => !LIVE || !!(ME && ME.connected && ME.connected[key]);
 const snsOf = key => key.split(':')[0];
 const styleOf = key => (ME && ME.connected && ME.connected[key] && ME.connected[key].style) || null;
-/** 画面に出す載せる先：SNS ごとにお店の分、つながっていれば自分の分も */
+/** その SNS でつながっているアカウント（見本ではお店の分だけ） */
+const accountsOf = id => LIVE ? ['shop','me'].filter(w => connected(id+':'+w)) : ['shop'];
+const snsOn = id => accountsOf(id).length > 0;
+/** 予約する先：選んだ SNS × 選んだアカウント（アカウントが1つなら、それに決まり） */
 function targets(){
   const out = [];
-  SNS.forEach(s=>{
-    out.push({key:s.id+':shop', s, who:'shop'});
-    if(LIVE && ME && ME.connected && ME.connected[s.id+':me']) out.push({key:s.id+':me', s, who:'me'});
+  SNS.filter(s => picked.has(s.id) && snsOn(s.id)).forEach(s=>{
+    const accs = accountsOf(s.id);
+    accs.filter(w => accs.length === 1 || pickedAcc.has(s.id+':'+w)).forEach(w => out.push({key:s.id+':'+w, s, who:w}));
   });
   return out;
 }
+
+function drawAccounts(){
+  $('#accs').innerHTML = SNS.filter(s => picked.has(s.id) && accountsOf(s.id).length > 1).map(s=>`
+    <div class="acc-row chips" role="group" aria-label="${s.name} のアカウント" style="--g:${s.g}">
+      <span class="mini" aria-hidden="true">${s.svg}</span>
+      ${accountsOf(s.id).map(w=>`<button type="button" data-acc="${s.id}:${w}" aria-pressed="${pickedAcc.has(s.id+':'+w)}">@${esc(ME.connected[s.id+':'+w].username)}</button>`).join('')}
+    </div>`).join('');
+}
+$('#accs').addEventListener('click', e=>{
+  const b = e.target.closest('[data-acc]'); if(!b) return;
+  const k = b.dataset.acc;
+  pickedAcc.has(k) ? pickedAcc.delete(k) : pickedAcc.add(k);
+  store.set('pickedAcc', JSON.stringify([...pickedAcc]));
+  render();
+});
 
 // ---------- SNS のアイコン ----------
 const FLOAT = [
@@ -438,8 +461,8 @@ const floatStyle = i => { const f = FLOAT[i % FLOAT.length];
   return `--delay:${f.delay}ms;--dy:${f.dy}px;--dx:${f.dx}px;--rot:${f.rot}deg;--dur:${f.dur}s`; };
 
 function drawIcons(){
-  snsBox.innerHTML = targets().map(({key,s,who},i)=>`
-    <button class="sn${connected(key)?'':' off'}${who==='me'?' mine':''}" type="button" data-id="${key}" aria-label="${who==='me'?'自分の':'お店の'}${s.name}" title="${who==='me'?'自分の':'お店の'}${s.name}" aria-pressed="${picked.has(key) && connected(key)}" style="--c:${s.c};--g:${s.g};${floatStyle(i)}">
+  snsBox.innerHTML = SNS.map((s,i)=>`
+    <button class="sn${snsOn(s.id)?'':' off'}" type="button" data-id="${s.id}" aria-label="${s.name}" title="${s.name}" aria-pressed="${picked.has(s.id) && snsOn(s.id)}" style="--c:${s.c};--g:${s.g};${floatStyle(i)}">
       <span class="ic">${s.svg}<span class="ok" aria-hidden="true">✓</span></span>
     </button>`).join('');
 }
@@ -447,8 +470,8 @@ function drawIcons(){
 snsBox.addEventListener('click', e=>{
   const b = e.target.closest('.sn'); if(!b) return;
   const id = b.dataset.id;
-  if(!connected(id)){
-    toast(LIVE_SNS.includes(snsOf(id)) ? '右上の三本線から、つないでください' : 'この SNS は準備中です');
+  if(!snsOn(id)){
+    toast(LIVE_SNS.includes(id) ? '右上の三本線から、つないでください' : 'この SNS は準備中です');
     return;
   }
   picked.has(id) ? picked.delete(id) : picked.add(id);
@@ -509,7 +532,8 @@ function render(){
     </figure>`).join('') + (media.length ? `
     <label class="add-more"><b>＋</b>追加<input type="file" accept="${LIVE?'image/jpeg,image/png,image/heic,image/webp':'image/*,video/*'}" multiple aria-label="写真を追加"></label>` : '');
 
-  const chosen = targets().filter(t=>picked.has(t.key) && connected(t.key));
+  const chosen = targets();
+  drawAccounts();
   drafts.classList.toggle('on', media.length>0 && chosen.length>0);
   list.innerHTML = chosen.map(({key,s})=>`
     <article class="draft" style="--g:${s.g}">
@@ -588,7 +612,7 @@ async function toInstagramJpeg(file){
 $('#go').addEventListener('click', async ()=>{
   if(!LIVE){ toast('見本の画面なので、まだ予約はされません'); return; }
   const go = $('#go'); go.disabled = true; go.textContent = '予約しています…';
-  const chosen = targets().filter(t=>picked.has(t.key) && connected(t.key) && LIVE_SNS.includes(t.s.id));
+  const chosen = targets().filter(t=>LIVE_SNS.includes(t.s.id));
   const gapMin = parseInt((ME && ME.settings && ME.settings.gap) || '40', 10) || 40;
   const done = [];
   try{
@@ -742,7 +766,7 @@ $('#setForm').addEventListener('click', async e=>{
   if(un){
     if(un.dataset.confirm !== 'yes'){ un.dataset.confirm='yes'; un.textContent = 'もう一度押すと外れます'; return; }
     const who = un.dataset.who || 'shop';
-    try{ ME = await api('igDisconnect', { who }); picked.delete('ig:'+who); toast('つながりを外しました'); paintMe(); drawSettings(); render(); }
+    try{ ME = await api('igDisconnect', { who }); pickedAcc.delete('ig:'+who); toast('つながりを外しました'); paintMe(); drawSettings(); render(); }
     catch(err){ toast(err.message); }
     return;
   }
