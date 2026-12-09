@@ -413,6 +413,7 @@ async function api(action, data={}){
 
 const connected = key => !LIVE || !!(ME && ME.connected && ME.connected[key]);
 const snsOf = key => key.split(':')[0];
+const styleOf = key => (ME && ME.connected && ME.connected[key] && ME.connected[key].style) || null;
 /** 画面に出す載せる先：SNS ごとにお店の分、つながっていれば自分の分も */
 function targets(){
   const out = [];
@@ -474,10 +475,24 @@ function draftFor(key){
   const shop = (ME && ME.shop) || '';
   const lines = [];
   if(id==='ig'){
-    lines.push(`${shop}です。`);
-    lines.push('今日のスタイルをご紹介します。');
-    if(st.always) lines.push('', st.always);
-    if(st.igTags) lines.push('', st.igTags);
+    // その人の書き方（これまでの投稿から学んだもの）。少なければお店の書き方を借りる
+    const who = key.split(':')[1];
+    const own = styleOf(key), shopStyle = styleOf(id+':shop');
+    const sy = own && own.count >= 3 ? own : (shopStyle && shopStyle.count >= 3 ? shopStyle : null);
+    const staff = (ME && ME.staff) || '';
+    const emo = sy && sy.emoji ? (sy.emojis[0] || '✨') : '';
+    const opener = own && own.count >= 3 && own.opener ? own.opener
+      : who==='me' ? `${shop}の${staff}です。` : (sy && sy.opener) || `${shop}です。`;
+    lines.push(opener);
+    lines.push('今日のスタイルをご紹介します' + (emo ? ' ' + emo : '。'));
+    const footer = sy && sy.footer;
+    const tail = [];
+    if(st.always && !(footer && footer.includes(st.always))) tail.push(st.always);
+    if(footer && footer !== opener) tail.push(footer);
+    if(tail.length) lines.push('', ...tail);
+    const tags = [...new Set([...(who==='shop' ? (st.igTags||'').split(/\s+/) : []), ...((sy && sy.tags) || []),
+      ...(who==='me' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : [])].filter(t=>t.startsWith('#')))].slice(0,15);
+    if(tags.length) lines.push('', tags.join(' '));
   } else {
     lines.push(`${shop}です。`);
     if(st.always) lines.push(st.always);
