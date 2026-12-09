@@ -554,7 +554,7 @@ function render(){
   const nx = chosen.length && ME && ME.next ? ME.next[chosen[0].key] : null;
   const when = customAt ? `${atLabel(customAt)} に予約` : LIVE ? (nx ? `${nx} に予約` : '予約する') : '今日 14:40 に予約';
   $('#whenBtn').classList.toggle('set', !!customAt);
-  go.textContent = chosen.length ? when : '載せる先をタップ';
+  go.textContent = chosen.length ? when : '';  // 12/09 まなさん：「載せる先をタップ」は出さない
 }
 
 list.addEventListener('input', e=>{ const t = e.target.closest('[data-cap]'); if(t) captions[t.dataset.cap] = t.value; });
