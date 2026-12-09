@@ -292,7 +292,16 @@
   .sn.off .ic{opacity:.45}
 
   /* 下書き：その場で直せる */
-  .draft textarea{width:100%;min-height:96px;border:0;background:transparent;resize:vertical;font-size:14.5px;line-height:1.7;outline:none;color:var(--ink)}
+  .draft textarea{width:100%;min-height:84px;border:0;background:transparent;resize:vertical;font:inherit;font-size:14.5px;line-height:1.7;outline:none;color:var(--ink)}
+  /* SNS ごとの枠（12/09：各 SNS の投稿画面と同じ項目） */
+  .fld{position:relative;border-top:1px solid rgba(140,129,137,.18);padding:8px 0 4px}
+  .fld:first-of-type{border-top:0;padding-top:0}
+  .fld input,.fld select{width:100%;border:0;background:transparent;font:inherit;font-size:14.5px;line-height:1.6;outline:none;color:var(--ink);padding:4px 0;-webkit-appearance:none;appearance:none}
+  .fld.title input{font-weight:700}
+  .fld select:invalid{color:#A59FA5}
+  .fld ::placeholder{color:#B5ADB4}
+  .fld .cnt{display:block;text-align:right;font-size:11px;color:#A59FA5;font-variant-numeric:tabular-nums}
+  .fld .cnt.over{color:#E0475B;font-weight:700}
   .draft .hd{align-items:center;gap:8px}
   .draft .hd small{font-size:12px;color:#8C8189}
 
@@ -353,10 +362,6 @@
 
   <div class="dock" id="dock">
     <div class="row">
-      <label class="when" id="whenBtn" aria-label="時間を選ぶ">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>
-        <input id="whenInput" type="datetime-local" aria-label="投稿する日と時間">
-      </label>
       <button class="go" type="button" id="go">予約する</button>
     </div>
   </div>
@@ -407,9 +412,49 @@ let ME = null;                       // サーバーから来た情報（お店�
 const picked = new Set(JSON.parse(store.get('pickedSns') || (LIVE ? '["ig"]' : '["ig","sb"]')).map(k => k.split(':')[0]));
 // 2) その SNS にお店と自分の2つのアカウントがあるとき、どちらに載せるか（ig:shop／ig:me）
 const pickedAcc = new Set(JSON.parse(store.get('pickedAcc') || '["ig:shop","ig:me"]'));
-let customAt = null;                 // 時間を指定したとき（Date）
 const media = [];
-const captions = {};                 // SNS ごとの下書き（直したもの）
+const captions = {};                 // SNS ごとの下書き（直したもの）：captions[key][項目]
+
+/** 各 SNS の投稿画面の項目（12/09 調べ。公式の API・投稿画面の決まり）
+ *  max：文字数の上限／w：X は日本語1字を2と数える（280＝日本語140字）／tags：ハッシュタグの数の上限／total：本文とタグを合わせた上限 */
+const FORMS = {
+  ig:  [{f:'body', ph:'本文', area:1, total:2200}, {f:'tags', ph:'#ハッシュタグ', tags:30, total:2200}],
+  x:   [{f:'body', ph:'本文', area:1, max:280, w:1}],
+  th:  [{f:'body', ph:'本文', area:1, max:500}, {f:'topic', ph:'トピック（1つ）', max:50}],
+  fb:  [{f:'body', ph:'本文', area:1, max:63206}],
+  tt:  [{f:'title', ph:'タイトル', max:90, title:1}, {f:'body', ph:'説明', area:1, max:4000},
+        {f:'privacy', ph:'公開範囲を選ぶ', sel:['みんな','フォロワー','友達','自分だけ']}],
+  pin: [{f:'title', ph:'タイトル', max:100, title:1}, {f:'body', ph:'説明', area:1, max:800},
+        {f:'link', ph:'リンク（予約ページ）', url:1}, {f:'board', ph:'ボード'}],
+  sb:  [{f:'title', ph:'タイトル（絵文字なし）', max:25, title:1, noEmoji:1}, {f:'body', ph:'本文', area:1},
+        {f:'cat', ph:'カテゴリーを選ぶ', sel:['おすすめスタイル','ヘアアレンジ','ヘアケア','キャンペーン','お知らせ','美容情報']}],
+};
+const DEMO_SHOP = 'Hair Salon Lumière 恵比寿店';
+const EMOJI = /\p{Extended_Pictographic}/u;
+const xLen = t => [...t.replace(/https?:\/\/\S+/g, 'x'.repeat(23))].reduce((n,c)=> n + (c.codePointAt(0) <= 0x10FF ? 1 : 2), 0);
+function lenOf(key, d){
+  const v = vals(key), raw = v[d.f] || '';
+  if(d.total) return [...((v.body||'') + (v.tags ? '\n\n' + v.tags : ''))].length;
+  return d.w ? xLen(raw) : [...raw].length;
+}
+function overOf(key, d){
+  const v = vals(key), raw = v[d.f] || '';
+  if(d.tags && (raw.match(/#[^\s#]+/g) || []).length > d.tags) return true;
+  if(d.noEmoji && EMOJI.test(raw)) return true;
+  const lim = d.total || d.max; return !!lim && lenOf(key, d) > lim;
+}
+function cntText(key, d){
+  const v = vals(key);
+  if(d.tags) return `${(v.tags.match(/#[^\s#]+/g) || []).length} / ${d.tags}`;
+  if(d.noEmoji && EMOJI.test(v[d.f]||'')) return '絵文字は入れられません';
+  const lim = d.total || d.max;
+  return lim ? `${lenOf(key, d)} / ${lim}` : `${lenOf(key, d)}`;
+}
+/** 予約するときの1つの文（Instagram は本文のあとにタグ） */
+function captionOf(key){
+  const v = vals(key);
+  return [v.title, v.body, v.tags].filter(Boolean).join('\n\n');
+}
 
 async function api(action, data={}){
   const res = await fetch(CFG.GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
@@ -498,10 +543,9 @@ function addFiles(files){
 
 // SNS ごとの下書き（いまは型どおり。AI の下書きは、このあとつなぐ）
 function draftFor(key){
-  if(captions[key] !== undefined) return captions[key];
   const id = snsOf(key);
   const st = (ME && ME.settings) || {};
-  const shop = (ME && ME.shop) || '';
+  const shop = (ME && ME.shop) || (LIVE ? '' : DEMO_SHOP);
   const lines = [];
   if(id==='ig'){
     // その人の書き方（これまでの投稿から学んだもの）。少なければお店の書き方を借りる
@@ -521,13 +565,43 @@ function draftFor(key){
     if(tail.length) lines.push('', ...tail);
     const tags = [...new Set([...(who==='shop' ? (st.igTags||'').split(/\s+/) : []), ...((sy && sy.tags) || []),
       ...(who==='me' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : [])].filter(t=>t.startsWith('#')))].slice(0,15);
-    if(tags.length) lines.push('', tags.join(' '));
-  } else {
-    lines.push(`${shop}です。`);
-    if(st.always) lines.push(st.always);
+    return { body: lines.join('\n'), tags: tags.join(' ') };
   }
-  return lines.join('\n');
+  lines.push(`${shop}です。`);
+  if(st.always) lines.push(st.always);
+  return { body: lines.join('\n'), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
 }
+
+/** その SNS の枠に合わせた下書き（直したところは、そのまま残す） */
+function vals(key){
+  if(captions[key]) return captions[key];
+  const id = snsOf(key), st = (ME && ME.settings) || {}, shop = (ME && ME.shop) || (LIVE ? '' : DEMO_SHOP);
+  const b = draftFor('ig:' + (key.split(':')[1] || 'shop')), plain = b.body.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+$/gm, '');
+  const tagList = (b.tags || '').split(/\s+/).filter(Boolean);
+  const url = st.bookUrl || '';
+  const v = {
+    ig:  { body: b.body, tags: b.tags },
+    x:   { body: [b.body.split('\n').filter(Boolean).slice(0,2).join('\n'), (st.xTags || tagList.slice(0,2).join(' ')), url].filter(Boolean).join('\n') },
+    th:  { body: b.body, topic: (tagList[0] || '#ヘアスタイル').replace(/^#/, '').replace(/[.&]/g, '') },
+    fb:  { body: [b.body, url].filter(Boolean).join('\n\n') },
+    tt:  { title: '今日のスタイル', body: [b.body, b.tags].filter(Boolean).join('\n\n'), privacy: '' },
+    pin: { title: `${shop ? shop + '｜' : ''}今日のヘアスタイル`.slice(0,100), body: plain.slice(0,800), link: st.pinLink || url, board: st.pinBoard || '' },
+    sb:  { title: '今日のおすすめスタイル', body: [plain, st.sbFoot].filter(Boolean).join('\n\n'), cat: st.sbCat || 'おすすめスタイル' },
+  }[id] || { body: b.body };
+  return (captions[key] = v);
+}
+
+function fieldHtml(key, d){
+  const v = vals(key), val = v[d.f] || '', name = `data-k="${key}" data-f="${d.f}"`;
+  let box;
+  if(d.sel) box = `<select ${name} required aria-label="${d.ph}"><option value="" disabled${val?'':' selected'}>${d.ph}</option>${d.sel.map(o=>`<option${o===val?' selected':''}>${o}</option>`).join('')}</select>`;
+  else if(d.area) box = `<textarea ${name} placeholder="${d.ph}" aria-label="${d.ph}">${esc(val)}</textarea>`;
+  else box = `<input ${name} type="${d.url?'url':'text'}" value="${esc(val)}" placeholder="${d.ph}" aria-label="${d.ph}">`;
+  const cnt = (d.max || d.total || d.tags || d.noEmoji) && !(d.total && !d.area && !d.tags)
+    ? `<span class="cnt${overOf(key,d)?' over':''}" data-cnt="${key}|${d.f}">${cntText(key,d)}</span>` : '';
+  return `<div class="fld${d.title?' title':''}">${box}${cnt}</div>`;
+}
+const formOk = key => (FORMS[snsOf(key)] || []).every(d => !overOf(key, d) && !(d.sel && !vals(key)[d.f]));
 
 function render(){
   app.classList.toggle('has-media', media.length>0);
@@ -544,20 +618,28 @@ function render(){
   list.innerHTML = chosen.map(({key,s})=>`
     <article class="draft" style="--g:${s.g}">
       <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>`:''}</div>
-      ${LIVE ? `<textarea data-cap="${key}" aria-label="@${esc(ME.connected[key].username)} の文">${esc(draftFor(key))}</textarea>`
-             : `<div class="line"></div><div class="line"></div><div class="line"></div>`}
+      ${(FORMS[s.id] || FORMS.fb).map(d => fieldHtml(key, d)).join('')}
     </article>`).join('');
 
   $('#dock').classList.toggle('on', media.length>0);
   const go = $('#go');
-  go.disabled = chosen.length===0;
+  go.disabled = chosen.length===0 || !chosen.every(t => formOk(t.key));
   const nx = chosen.length && ME && ME.next ? ME.next[chosen[0].key] : null;
-  const when = customAt ? `${atLabel(customAt)} に予約` : LIVE ? (nx ? `${nx} に予約` : '予約する') : '今日 14:40 に予約';
-  $('#whenBtn').classList.toggle('set', !!customAt);
+  const when = LIVE ? (nx && chosen.length===1 ? `${nx} に予約` : '予約する') : '今日 14:40 に予約';
   go.textContent = chosen.length ? when : '';  // 12/09 まなさん：「載せる先をタップ」は出さない
 }
 
-list.addEventListener('input', e=>{ const t = e.target.closest('[data-cap]'); if(t) captions[t.dataset.cap] = t.value; });
+function onField(e){
+  const t = e.target.closest('[data-f]'); if(!t) return;
+  const key = t.dataset.k; vals(key)[t.dataset.f] = t.value;
+  (FORMS[snsOf(key)] || []).forEach(d=>{
+    const c = list.querySelector(`[data-cnt="${key}|${d.f}"]`);
+    if(c){ c.textContent = cntText(key, d); c.classList.toggle('over', overOf(key, d)); }
+  });
+  $('#go').disabled = !targets().every(x => formOk(x.key));
+}
+list.addEventListener('input', onField);
+list.addEventListener('change', onField);
 
 shots.addEventListener('click', e=>{
   const x = e.target.closest('.x'); if(!x) return;
@@ -571,32 +653,6 @@ const drop = $('#drop');
 ['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
 drop.addEventListener('drop', e=>addFiles(e.dataTransfer.files));
-
-// ---------- 時間を選ぶ ----------
-const pad = n => String(n).padStart(2,'0');
-function atLabel(d){
-  const day = new Date(d); day.setHours(0,0,0,0);
-  const t0 = new Date(); t0.setHours(0,0,0,0);
-  const diff = Math.round((day - t0) / 86400000);
-  const hm = `${d.getHours()}:${pad(d.getMinutes())}`;
-  return diff===0 ? `今日 ${hm}` : diff===1 ? `明日 ${hm}` : `${d.getMonth()+1}/${d.getDate()} ${hm}`;
-}
-const localValue = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const whenInput = $('#whenInput');
-$('#whenBtn').addEventListener('click', e=>{
-  e.preventDefault();
-  const soon = new Date(Date.now() + 15*60000);
-  whenInput.min = localValue(new Date(Date.now() + 5*60000));
-  whenInput.max = localValue(new Date(Date.now() + 60*86400000));
-  if(!whenInput.value) whenInput.value = localValue(customAt || soon);
-  try{ whenInput.showPicker(); }catch(err){ whenInput.style.pointerEvents='auto'; whenInput.focus(); }
-});
-whenInput.addEventListener('change', ()=>{
-  const v = whenInput.value ? new Date(whenInput.value) : null;
-  if(v && v.getTime() < Date.now() + 5*60000){ toast('5分より先の時間を選んでください'); customAt = null; whenInput.value=''; }
-  else customAt = v;
-  render();
-});
 
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),3000)}
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -625,13 +681,11 @@ $('#go').addEventListener('click', async ()=>{
     const photos = media.filter(m=>!m.video);
     for(const [i,m] of photos.entries()){
       const image = await toInstagramJpeg(m.file);
-      const at = customAt ? new Date(customAt.getTime() + i*gapMin*60000).toISOString() : undefined;
-      const out = await api('schedule', { image, at, targets: chosen.map(t=>({ sns:t.s.id, who:t.who, caption: draftFor(t.key) })) });
+      const out = await api('schedule', { image, targets: chosen.map(t=>({ sns:t.s.id, who:t.who, caption: captionOf(t.key) })) });
       ME = out; done.push(out.label);
     }
     media.splice(0).forEach(m=>URL.revokeObjectURL(m.url));
     Object.keys(captions).forEach(k=>delete captions[k]);
-    customAt = null; whenInput.value = '';
     toast(`${done.join('・')} に予約しました`);
   }catch(err){
     toast(done.length ? `${done.length}件予約しました。のこりはできませんでした：${err.message}` : `予約できませんでした：${err.message}`);
