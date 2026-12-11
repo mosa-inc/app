@@ -334,16 +334,36 @@
     background:rgba(244,237,239,.85);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:15px;line-height:1}
   /* 日と時間のチップ（カードのいちばん上） */
   .draft .hd .tchip{margin-left:auto}
-  .tchip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;font-weight:700;
+  .tchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 10px;border-radius:16px;cursor:pointer;font:inherit;font-size:14.5px;font-weight:700;text-align:left;
     color:var(--purple);background:linear-gradient(180deg,#fff,var(--pill));border:1.5px solid var(--edge);box-shadow:0 8px 14px -10px rgba(70,60,90,.5)}
-  .tchip svg{width:15px;height:15px}
+  .tchip svg{width:20px;height:20px;flex:none}
+  .tchip .tt2{display:grid;line-height:1.25}
+  .tchip .tt2 small{font-size:10.5px;font-weight:700;opacity:.75}
   .tchip[hidden]{display:none}
   .tchip.set{color:#fff;background:linear-gradient(180deg,var(--purple-hi),var(--purple));border-color:rgba(255,255,255,.6)}
-  .tchip:disabled{opacity:.55;cursor:default}
-  .syncrow{display:flex;align-items:center;gap:8px;margin:0 2px 12px}
-  .sync{height:34px;padding:0 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;font-weight:700;color:var(--ink-soft);
-    background:rgba(255,255,255,.6);border:1.5px solid var(--edge)}
-  .sync[aria-pressed="true"]{color:#fff;background:linear-gradient(180deg,var(--purple-hi),var(--purple));border-color:rgba(255,255,255,.6);box-shadow:0 10px 18px -10px rgba(124,104,238,.8)}
+  .tchip:disabled{cursor:default}
+  .tchip.set .tt2 small{opacity:.9}
+  /* SNS のアイコンの下：全部を同じ日時にするボタン（目立つように大きく） */
+  .syncrow{position:relative;margin-top:16px}
+  .syncrow[hidden]{display:none}
+  .syncbig{width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:22px;cursor:pointer;font:inherit;text-align:left;color:var(--ink);
+    background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.55));border:1.5px solid var(--edge);
+    box-shadow:0 14px 26px -16px rgba(70,60,90,.55),inset 0 1px 0 #fff;-webkit-tap-highlight-color:transparent;transition:transform .25s,box-shadow .25s}
+  .syncbig:active{transform:scale(.98)}
+  .syncbig .ic2{flex:none;width:40px;height:40px;border-radius:14px;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(180deg,var(--purple-hi),var(--purple));box-shadow:0 8px 14px -8px rgba(124,104,238,.9)}
+  .syncbig .ic2 svg{width:22px;height:22px}
+  .syncbig .tx{display:grid;gap:1px;min-width:0}
+  .syncbig b{font-size:15.5px;font-weight:700}
+  .syncbig small{font-size:12px;color:var(--ink-soft)}
+  .syncbig[aria-pressed="true"]{color:#fff;background:linear-gradient(180deg,var(--purple-hi),var(--purple));border-color:rgba(255,255,255,.6);
+    box-shadow:0 16px 28px -14px rgba(124,104,238,.95),inset 0 1px 0 rgba(255,255,255,.5)}
+  .syncbig[aria-pressed="true"] .ic2{background:rgba(255,255,255,.22);box-shadow:none}
+  .syncbig[aria-pressed="true"] small{color:rgba(255,255,255,.85)}
+  .syncbig[aria-pressed="true"] b{font-size:18px;font-variant-numeric:tabular-nums}
+  .syncoff{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:16px;line-height:1;
+    color:#fff;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5)}
+  .syncoff[hidden]{display:none}
   /* 下からふわっと出る板 */
   .tsheet{position:fixed;inset:0;z-index:40;pointer-events:none}
   .tsheet.on{pointer-events:auto}
@@ -412,10 +432,13 @@
       <div class="where">
         <div class="sns" id="sns"></div>
         <div class="accs" id="accs"></div>
+        <div class="syncrow" id="syncRow" hidden>
+          <button type="button" class="syncbig" id="syncBtn" aria-pressed="false"></button>
+          <button type="button" class="syncoff" id="syncOff" aria-label="同じ時間をやめる" hidden>×</button>
+        </div>
       </div>
 
       <div class="drafts" id="drafts">
-        <div class="syncrow"><button type="button" class="sync" id="syncBtn" aria-pressed="false">同時刻で投稿</button><button type="button" class="tchip" id="syncChip" hidden></button></div>
         <div id="draftList"></div>
       </div>
     </section>
@@ -487,7 +510,7 @@ const picked = new Set(JSON.parse(store.get('pickedSns') || (LIVE ? '["ig"]' : '
 const pickedAcc = new Set(JSON.parse(store.get('pickedAcc') || '["ig:shop","ig:me"]'));
 const cardMedia = {};                // SNS ごとの写真：cardMedia[key] = {file,url,video}
 const cardAt = {};                   // SNS ごとの日時（なければおまかせ）
-let sync = store.get('syncTime') === '1';   // 同時刻で投稿
+let sync = false;   // 同じ時間で投稿（日時は毎回えらぶので、開くたびにオフから）
 let syncAt = null;                   // 同時刻のときの日時（なければおまかせ）
 const captions = {};                 // SNS ごとの下書き（直したもの）：captions[key][項目]
 
@@ -784,11 +807,12 @@ function whyNot(t){
   return '';
 }
 
+const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="15.5" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>';
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>';
 const atOf = key => sync ? syncAt : (cardAt[key] || null);
 function chipHtml(attr, at){
-  return `<button type="button" class="tchip${at?' set':''}" ${attr}>${CLOCK}${at ? atLabel(at) : 'おまかせ'}</button>`;
+  return `<button type="button" class="tchip${at?' set':''}" ${attr}>${CAL}<span class="tt2"><small>${sync ? '同じ時間' : '投稿日時'}</small>${at ? atLabel(at) : 'おまかせ'}</span></button>`;
 }
 function imgHtml(key){
   const m = cardMedia[key];
@@ -804,9 +828,12 @@ function render(){
   const chosen = targets();
   drawAccounts();
   drafts.classList.toggle('on', chosen.length>0);
-  $('#syncBtn').setAttribute('aria-pressed', sync);
-  const sc = $('#syncChip'); sc.hidden = !sync;
-  if(sync) sc.outerHTML = chipHtml('id="syncChip" data-time="*"', syncAt);
+  $('#syncRow').hidden = chosen.length===0;
+  const sb = $('#syncBtn'); sb.setAttribute('aria-pressed', sync);
+  sb.innerHTML = `<span class="ic2">${CAL}</span><span class="tx">${sync
+    ? `<small>同じ時間で投稿</small><b>${syncAt ? atLabel(syncAt) : 'おまかせ'}</b>`
+    : `<b>同じ時間で投稿</b><small>タップで日にちと時間を決める</small>`}</span>`;
+  $('#syncOff').hidden = !sync;
   list.innerHTML = chosen.map(({key,s})=>`
     <article class="draft" style="--g:${s.g}">
       <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>`:''}
@@ -850,10 +877,6 @@ list.addEventListener('click', e=>{
   if(f){ const [k, v] = f.dataset.fmt.split('|'); fmt[k] = v; store.set('igFmt', JSON.stringify(fmt));
     if(cardMedia[k] && mediaProblem(k)){ /* 形が変わって合わなくなった素材は、そのまま知らせる */ } render(); }
 });
-$('#drafts').addEventListener('click', e=>{
-  if(e.target.closest('#syncBtn')){ sync = !sync; store.set('syncTime', sync?'1':'0'); render(); return; }
-  const t = e.target.closest('#syncChip'); if(t) openTime('*');
-});
 
 // ---------- 日と時間（今日・明日＋時間） ----------
 const pad = n => String(n).padStart(2,'0');
@@ -878,8 +901,10 @@ function openTime(key){
   tsheet.classList.add('on'); tsheet.setAttribute('aria-hidden','false');
 }
 function closeTime(){ tsheet.classList.remove('on'); tsheet.setAttribute('aria-hidden','true'); }
+$('#syncBtn').addEventListener('click', ()=>openTime('*'));
+$('#syncOff').addEventListener('click', ()=>{ sync = false; render(); });
 function putTime(at){
-  if(tFor==='*') syncAt = at; else if(at) cardAt[tFor] = at; else delete cardAt[tFor];
+  if(tFor==='*'){ syncAt = at; sync = true; } else if(at) cardAt[tFor] = at; else delete cardAt[tFor];
   closeTime(); render();
 }
 tsheet.addEventListener('click', e=>{
