@@ -374,6 +374,11 @@
   .plist .cx{margin-left:auto;flex:none;border:0;background:none;cursor:pointer;font-size:12.5px;font-weight:700;color:#8C8189;padding:6px}
   .ig-who + .ig-who{margin-top:14px}
   .plist .err{display:block;font-size:12px;color:#B5524A;margin-top:2px}
+  .learn{margin:10px 0 0;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.65);border:1px solid var(--edge);display:grid;gap:6px;font-size:12.5px}
+  .learn .lh{margin:0 0 2px;font-weight:700;color:var(--ink)}
+  .learn div{display:grid;grid-template-columns:7.5em 1fr;gap:8px}
+  .learn dt{color:#8C8189}.learn dd{margin:0;color:var(--ink)}
+  .lnote{margin:6px 2px 0;font-size:12px;color:#8C8189}
   .unlink{height:44px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;color:#8C8189;background:rgba(255,255,255,.7);border:1.5px solid var(--edge)}
 
   .foot{display:flex;justify-content:center;gap:22px;margin-top:22px}
@@ -651,6 +656,15 @@ fileIn.addEventListener('change', ()=>{
 });
 
 // SNS ごとの下書き（いまは型どおり。AI の下書きは、このあとつなぐ）
+/** 使わない言葉・使わないもの（初期設定の「使わない言葉」＋その人が使っていないもの）を外す */
+function clean(text, sy){
+  const st = (ME && ME.settings) || {};
+  (st.never || '').split(/[、,，\s]+/).filter(Boolean).forEach(w => { text = text.split(w).join(''); });
+  const avoid = (sy && sy.avoid) || [];
+  if(avoid.includes('絵文字')) text = text.replace(/\s?\p{Extended_Pictographic}\uFE0F?/gu, '');
+  if(avoid.includes('！')) text = text.replace(/[!！]/g, '。').replace(/。。/g, '。');
+  return text;
+}
 function draftFor(key){
   const id = snsOf(key);
   const st = (ME && ME.settings) || {};
@@ -666,20 +680,28 @@ function draftFor(key){
     const opener = own && own.count >= 3 && own.opener ? own.opener
       : who==='me' ? `${shop}の${staff}です。` : (sy && sy.opener) || `${shop}です。`;
     // 型（12/11）：1行目は何の知らせか／だれに向けてか／最後に「次にすること」を1つだけ（CTA は SNS ごとに vals で足す）
-    lines.push('【新しいスタイルのご紹介】');
-    lines.push('イメージを変えたい方へ。');
+    // 1行目は、その人がよく書くメニューを使う。投稿が少ない人は、よく伸びる型（buzz）を使う
+    const learnt = own && own.count ? own : shopStyle;
+    const menu = (sy && sy.menus && sy.menus[0]) || '';
+    const buzz = learnt && learnt.buzz;
+    const head = buzz && buzz.heads && buzz.heads[0] ? buzz.heads[0].replace('◯◯', menu || '髪型')
+      : menu ? `【新しい${menu}スタイル】` : '【新しいスタイルのご紹介】';
+    lines.push(head);
+    if(!/方へ/.test(head)) lines.push('イメージを変えたい方へ。');   // 見出しがすでに「だれ向け」なら重ねない
     lines.push('', opener);
-    lines.push('今日のスタイルをご紹介します' + (emo ? ' ' + emo : '。'));
+    lines.push((sy && sy.tone==='くだけた' ? '今日のスタイルはこちら' : '今日のスタイルをご紹介します') + (emo ? ' ' + emo : '。'));
     const footer = sy && sy.footer;
-    if(st.always && !(footer && footer.includes(st.always))) lines.push(st.always);
+    // 「次にすること」は最後に1つだけ（SNS ごとに足す）。予約の案内は、ここでは入れない
+    if(st.always && !/予約/.test(st.always) && !(footer && footer.includes(st.always))) lines.push(st.always);
     if(footer && footer !== opener && !/予約/.test(footer)) lines.push(footer);
     const tags = [...new Set([...(who==='shop' ? (st.igTags||'').split(/\s+/) : []), ...((sy && sy.tags) || []),
-      ...(who==='me' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : [])].filter(t=>t.startsWith('#')))].slice(0,15);
-    return { body: lines.join('\n'), tags: tags.join(' ') };
+      ...(who==='me' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : []),
+      ...((buzz && buzz.tags) || [])].filter(t=>t.startsWith('#')))].slice(0,15);
+    return { body: clean(lines.join('\n'), sy), tags: tags.join(' ') };
   }
   lines.push('【新しいスタイルのご紹介】', 'イメージを変えたい方へ。', '', `${shop}です。`);
-  if(st.always) lines.push(st.always);
-  return { body: lines.join('\n'), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
+  if(st.always && !/予約/.test(st.always)) lines.push(st.always);
+  return { body: clean(lines.join('\n'), null), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
 }
 
 /** その SNS の枠に合わせた下書き（直したところは、そのまま残す） */
@@ -924,7 +946,25 @@ const connectBtn = (s, who='shop', label='') => {
                 <button type="button" class="unlink" data-unlink="${s.id}" data-who="${who}">つながりを外す</button>`;
   return `<button type="button" class="connect" data-sns="${s.id}" data-who="${who}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>${label || s.name + ' とつなぐ'}</span></button>`;
 };
-const igWho = (who, title) => `<div class="f ig-who"><span class="lb">${title}</span>${connectBtn(sn('ig'), who, who==='me' ? '自分の Instagram とつなぐ' : 'お店の Instagram とつなぐ')}</div>`;
+const igWho = (who, title) => `<div class="f ig-who"><span class="lb">${title}</span>${connectBtn(sn('ig'), who, who==='me' ? '自分の Instagram とつなぐ' : 'お店の Instagram とつなぐ')}${learnedHtml('ig:'+who)}</div>`;
+/** これまでの投稿から学んだこと（下書きに使っている中身を、そのまま見せる） */
+const DEMO_LEARN = { count:32, words:['透明感カラー','恵比寿','髪質改善','くびれ'], menus:['カラー','カット','トリートメント'], tone:'です・ます',
+  emoji:true, emojis:['✨','☺️'], avoid:['！'], media:{'写真':20,'複数枚':9,'動画':3}, bestType:'複数枚', bestHour:19, buzz:null };
+function learnedHtml(key){
+  const y = LIVE ? styleOf(key) : (key==='ig:shop' ? DEMO_LEARN : null);
+  if(!y) return '';
+  const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
+  const media = Object.entries(y.media || {}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}${v}`).join('・');
+  const buzzNote = y.buzz ? `<p class="lnote">投稿が少ないので、よく伸びている投稿の型も使って下書きします</p>` : '';
+  return `<dl class="learn"><p class="lh">これまでの投稿 ${y.count||0} 件から学んだこと</p>
+    ${row('よく使う言葉', (y.words||[]).slice(0,6).join('、'))}
+    ${row('メニュー', (y.menus||[]).join('、'))}
+    ${row('文のくせ', [y.tone, y.emoji ? '絵文字よく使う ' + (y.emojis||[]).join('') : '', y.lines ? `${y.lines}行くらい` : ''].filter(Boolean).join('／'))}
+    ${row('使わないもの', (y.avoid||[]).join('、'))}
+    ${row('投稿の種類', media)}
+    ${row('反応がよい', [y.bestType, y.bestHour!=null && y.bestHour!=='' ? `${y.bestHour}時ごろ` : ''].filter(Boolean).join('・'))}
+    </dl>${buzzNote}`;
+}
 const statusChip = id => {
   if(!LIVE) return id==='sb' ? '未登録' : '未接続';
   if(ME && (ME.connected[id+':shop'] || ME.connected[id+':me'])) return 'つながっています';
