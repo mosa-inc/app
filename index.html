@@ -303,6 +303,10 @@
   .fld .cnt{display:block;text-align:right;font-size:11px;color:#A59FA5;font-variant-numeric:tabular-nums}
   .fld .cnt.over{color:#E0475B;font-weight:700}
   .fld .cnt.warn{color:#C98A2B;font-weight:700}
+  /* 今まで使った＃：タップで入れる・もう一度で外す */
+  .tagpick{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 8px}
+  .tagpick button{height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(124,104,238,.28);background:rgba(255,255,255,.55);color:#5B4BC4;font:inherit;font-size:12.5px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s,transform .2s}
+  .tagpick button[aria-pressed="true"]{background:#7C68EE;border-color:#7C68EE;color:#fff;transform:translateY(-1px);box-shadow:0 6px 12px -6px rgba(124,104,238,.7)}
   .hint2{margin:6px 2px 0;font-size:12px;line-height:1.6;color:#8C8189}
   .hint2[hidden]{display:none}
   .mwarn{margin:-4px 2px 10px;font-size:12.5px;font-weight:700;color:#E0475B}
@@ -728,6 +732,23 @@ function vals(key){
   return (captions[key] = v);
 }
 
+/** 今まで使った＃（学んだタグ・お店のいつものタグ・よく伸びるタグ）。タップで選べるようにする */
+function usedTags(key){
+  const id = snsOf(key), who = key.split(':')[1] || 'shop', st = (ME && ME.settings) || {};
+  const pick = k => LIVE ? styleOf(k) : (k==='ig:shop' || k==='ig:me' ? DEMO_LEARN : null);
+  const own = pick('ig:' + who), shop = pick('ig:shop');
+  const split = t => (t || '').split(/\s+/).filter(x => x.startsWith('#'));
+  return [...new Set([...((own && own.tags) || []), ...((shop && shop.tags) || []),
+    ...split(id==='x' ? st.xTags : ''), ...split(st.igTags),
+    ...((own && own.buzz && own.buzz.tags) || []), ...((shop && shop.buzz && shop.buzz.tags) || [])])].slice(0, 20);
+}
+const hasTag = (text, t) => new RegExp('(^|\\s)' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)').test(text || '');
+function tagPickHtml(key, d){
+  const tags = usedTags(key); if(!tags.length) return '';
+  const text = vals(key)[d.f] || '';
+  return `<div class="tagpick" role="group" aria-label="今まで使ったハッシュタグ">${tags.map(t =>
+    `<button type="button" data-tag="${esc(key)}|${d.f}|${esc(t)}" aria-pressed="${hasTag(text, t)}">${esc(t)}</button>`).join('')}</div>`;
+}
 function fieldHtml(key, d){
   const v = vals(key), val = v[d.f] || '', name = `data-k="${key}" data-f="${d.f}"`;
   let box;
@@ -736,7 +757,8 @@ function fieldHtml(key, d){
   else box = `<input ${name} type="${d.url?'url':'text'}" value="${esc(val)}" placeholder="${d.ph}" aria-label="${d.ph}">`;
   const cnt = (d.max || d.total || d.tags || d.rec || d.noEmoji) && !(d.total && !d.area && d.f!=='tags')
     ? `<span class="cnt${overOf(key,d)?' over':warnOf(key,d)?' warn':''}" data-cnt="${key}|${d.f}">${cntText(key,d)}</span>` : '';
-  return `<div class="fld${d.title?' title':''}">${box}${cnt}</div>`;
+  const tp = d.f==='tags' || (snsOf(key)==='tt' && d.f==='body') ? tagPickHtml(key, d) : '';
+  return `<div class="fld${d.title?' title':''}">${box}${cnt}</div>${tp}`;
 }
 const formOk = key => formsFor(key).every(d => !overOf(key, d) && !(d.sel && !vals(key)[d.f]));
 /** 素材が形に合っているか（合わなければ理由を返す） */
@@ -810,6 +832,16 @@ function paintGo(chosen = targets()){
 }
 
 list.addEventListener('click', e=>{
+  const g = e.target.closest('[data-tag]');
+  if(g){
+    const [k, f, t] = g.dataset.tag.split('|');
+    const box = list.querySelector(`[data-k="${k}"][data-f="${f}"]`); if(!box) return;
+    let v = box.value;
+    if(hasTag(v, t)) v = v.split(/(\s+)/).filter(w => w !== t).join('').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/gm, '').replace(/^[ \t]+/gm, '');
+    else v = v.replace(/\s+$/, '') + (v.trim() ? (/#[^\s#]+$/.test(v.trim()) ? ' ' : (f==='tags' ? ' ' : '\n\n')) : '') + t;
+    box.value = v; g.setAttribute('aria-pressed', hasTag(v, t));
+    onField({target: box}); return;
+  }
   const p = e.target.closest('[data-pick]'); if(p){ pickPhoto(p.dataset.pick); return; }
   const u = e.target.closest('[data-unpick]');
   if(u){ const k = u.dataset.unpick; URL.revokeObjectURL(cardMedia[k].url); delete cardMedia[k]; render(); return; }
@@ -871,6 +903,7 @@ function onField(e){
     const c = list.querySelector(`[data-cnt="${key}|${d.f}"]`);
     if(c){ c.textContent = cntText(key, d); c.classList.toggle('over', overOf(key, d)); c.classList.toggle('warn', !overOf(key, d) && warnOf(key, d)); }
   });
+  list.querySelectorAll(`[data-tag^="${key}|${t.dataset.f}|"]`).forEach(b => b.setAttribute('aria-pressed', hasTag(t.value, b.dataset.tag.split('|')[2])));
   const lh = list.querySelector(`[data-lh="${key}"]`); if(lh){ lh.textContent = linkHint(key); lh.hidden = !lh.textContent; }
   paintGo();
 }
@@ -949,7 +982,7 @@ const connectBtn = (s, who='shop', label='') => {
 const igWho = (who, title) => `<div class="f ig-who"><span class="lb">${title}</span>${connectBtn(sn('ig'), who, who==='me' ? '自分の Instagram とつなぐ' : 'お店の Instagram とつなぐ')}${learnedHtml('ig:'+who)}</div>`;
 /** これまでの投稿から学んだこと（下書きに使っている中身を、そのまま見せる） */
 const DEMO_LEARN = { count:32, words:['透明感カラー','恵比寿','髪質改善','くびれ'], menus:['カラー','カット','トリートメント'], tone:'です・ます',
-  emoji:true, emojis:['✨','☺️'], avoid:['！'], media:{'写真':20,'複数枚':9,'動画':3}, bestType:'複数枚', bestHour:19, buzz:null };
+  emoji:true, emojis:['✨','☺️'], avoid:['！'], tags:['#恵比寿美容室','#透明感カラー','#髪質改善','#くびれヘア','#ボブ','#ハイライト','#ブリーチなし','#美容室'], media:{'写真':20,'複数枚':9,'動画':3}, bestType:'複数枚', bestHour:19, buzz:null };
 function learnedHtml(key){
   const y = LIVE ? styleOf(key) : (key==='ig:shop' ? DEMO_LEARN : null);
   if(!y) return '';
