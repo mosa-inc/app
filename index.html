@@ -56,7 +56,7 @@
   .glow{width:260px;height:120px;right:-60px;bottom:6%;filter:blur(38px);opacity:.75;
     background:linear-gradient(90deg,var(--coral),var(--purple-hi),var(--teal))}
 
-  .wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 16px 124px}
+  .wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 16px 170px}
 
   /* 店名と名前：同じ字で横にならべる */
   header.me{display:flex;align-items:center;gap:12px;padding:8px 4px 14px 10px}
@@ -302,6 +302,23 @@
   .fld ::placeholder{color:#B5ADB4}
   .fld .cnt{display:block;text-align:right;font-size:11px;color:#A59FA5;font-variant-numeric:tabular-nums}
   .fld .cnt.over{color:#E0475B;font-weight:700}
+  .fld .cnt.warn{color:#C98A2B;font-weight:700}
+  .hint2{margin:6px 2px 0;font-size:12px;line-height:1.6;color:#8C8189}
+  .hint2[hidden]{display:none}
+  .mwarn{margin:-4px 2px 10px;font-size:12.5px;font-weight:700;color:#E0475B}
+  .fmt{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin:0 0 10px;border-radius:999px;background:rgba(140,129,137,.12)}
+  .fmt button{height:34px;border:0;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;font-weight:700;color:var(--ink-soft);background:transparent}
+  .fmt button[aria-pressed="true"]{color:var(--ink);background:#fff;box-shadow:0 6px 12px -6px rgba(70,60,90,.4)}
+  .cimg.empty.tall{height:160px}
+  .cimg.empty.small{height:64px}
+  .cimg.empty.small svg{width:28px;height:28px}
+  .cimg.tall{aspect-ratio:9/16;max-height:420px}
+  .cimg .kind{position:absolute;bottom:10px;font-size:12px;font-weight:700;color:#fff}
+  .dock .row.col{flex-direction:column;align-items:stretch;gap:8px}
+  .dock .row.col .go{flex:none}
+  .why{margin:0;align-self:center;max-width:100%;padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:700;color:#B5524A;
+    background:rgba(255,255,255,.85);border:1px solid var(--edge);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);text-align:center}
+  .why[hidden]{display:none}
   /* SNS ごとの写真 */
   .cimg{position:relative;display:block;width:100%;aspect-ratio:4/5;max-height:340px;border-radius:20px;overflow:hidden;margin:0 0 10px;cursor:pointer;
     background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,.45)),linear-gradient(135deg,var(--coral) 0%,#E8B8CF 28%,var(--orchid) 52%,var(--peri) 78%,var(--mist) 100%);
@@ -396,7 +413,8 @@
   </main>
 
   <div class="dock" id="dock">
-    <div class="row">
+    <div class="row col">
+      <p class="why" id="why" hidden></p>
       <button class="go" type="button" id="go">予約する</button>
     </div>
   </div>
@@ -464,42 +482,71 @@ let sync = store.get('syncTime') === '1';   // 同時刻で投稿
 let syncAt = null;                   // 同時刻のときの日時（なければおまかせ）
 const captions = {};                 // SNS ごとの下書き（直したもの）：captions[key][項目]
 
-/** 各 SNS の投稿画面の項目（12/09 調べ。公式の API・投稿画面の決まり）
- *  max：文字数の上限／w：X は日本語1字を2と数える（280＝日本語140字）／tags：ハッシュタグの数の上限／total：本文とタグを合わせた上限 */
-const FORMS = {
-  ig:  [{f:'body', ph:'本文', area:1, total:2200}, {f:'tags', ph:'#ハッシュタグ', tags:30, total:2200}],
-  x:   [{f:'body', ph:'本文', area:1, max:280, w:1}],
-  th:  [{f:'body', ph:'本文', area:1, max:500}, {f:'topic', ph:'トピック（1つ）', max:50}],
-  fb:  [{f:'body', ph:'本文', area:1, max:63206}],
-  tt:  [{f:'title', ph:'タイトル', max:90, title:1}, {f:'body', ph:'説明', area:1, max:4000},
-        {f:'privacy', ph:'公開範囲を選ぶ', sel:['みんな','フォロワー','友達','自分だけ']}],
-  pin: [{f:'title', ph:'タイトル', max:100, title:1}, {f:'body', ph:'説明', area:1, max:800},
-        {f:'link', ph:'リンク（予約ページ）', url:1}, {f:'board', ph:'ボード'}],
-  sb:  [{f:'title', ph:'タイトル（絵文字なし）', max:25, title:1, noEmoji:1}, {f:'body', ph:'本文', area:1},
-        {f:'cat', ph:'カテゴリーを選ぶ', sel:['おすすめスタイル','ヘアアレンジ','ヘアケア','キャンペーン','お知らせ','美容情報']}],
-};
+/** 各 SNS の投稿画面の項目（12/11 SNS調査隊の仕様表を正とする）
+ *  max：文字数の上限／w：X の数え方（日本語・絵文字は2、URLは23、合計280）／tags：タグの上限（これをこえると予約できない）
+ *  rec：タグのおすすめの数（こえても予約はできる。知らせるだけ）／total：本文とタグを合わせて数える */
+const IG_FMT = ['フィード','リール','ストーリーズ'];
+const fmt = JSON.parse(store.get('igFmt') || '{}');          // Instagram の形（カードごと）
+const fmtOf = key => snsOf(key)==='ig' ? (fmt[key] || 'フィード') : '';
+function formsFor(key){
+  const id = snsOf(key);
+  if(id==='ig'){
+    if(fmtOf(key)==='ストーリーズ') return [];               // ストーリーズは本文の欄がない（文字は写真の中・リンクはステッカー）
+    return [{f:'body', ph:'本文', area:1, total:2200}, {f:'tags', ph:'#ハッシュタグ', tags:30, rec:5, total:2200}];
+  }
+  return {
+    x:   [{f:'body', ph:'本文', area:1, total:280, w:1}, {f:'tags', ph:'#ハッシュタグ', rec:2, total:280, w:1}],
+    th:  [{f:'body', ph:'本文', area:1, max:500}, {f:'topic', ph:'トピック（1つ）', max:50}],
+    fb:  [{f:'body', ph:'本文', area:1, max:63206}],
+    tt:  [{f:'body', ph:'説明（#タグもここに）', area:1, max:2200},
+          {f:'privacy', ph:'公開範囲を選ぶ', sel:['みんな','フォロワー','友達','自分だけ']}],
+    pin: [{f:'title', ph:'タイトル（最初の30字ほどが見えます）', max:100, title:1}, {f:'body', ph:'説明', area:1, max:800},
+          {f:'link', ph:'リンク（予約ページ）', url:1}, {f:'board', ph:'ボード'}],
+    sb:  [{f:'title', ph:'タイトル（絵文字なし）', max:25, title:1, noEmoji:1}, {f:'body', ph:'本文', area:1},
+          {f:'cat', ph:'カテゴリーを選ぶ', sel:['おすすめスタイル','ヘアアレンジ','ヘアケア','キャンペーン','お知らせ','美容情報']}],
+  }[id] || [{f:'body', ph:'本文', area:1}];
+}
+/** 素材の決まり：写真か動画か・縦長（9:16）が要るか・動画の長さの上限（秒） */
+function mediaRule(key){
+  const id = snsOf(key), f = fmtOf(key);
+  if(id==='ig' && f==='リール') return {kind:'video', vertical:1, maxSec:900};
+  if(id==='ig' && f==='ストーリーズ') return {kind:'any', vertical:1, maxSec:60};
+  if(id==='ig' || id==='pin' || id==='sb') return {kind:'image'};
+  if(id==='tt') return {kind:'any', vertical:1, maxSec:180};
+  return {kind:'any', optional:1};               // X・Threads・Facebook は文だけでも投稿できる
+}
 const DEMO_SHOP = 'Hair Salon Lumière 恵比寿店';
 const EMOJI = /\p{Extended_Pictographic}/u;
+const URL_RE = /https?:\/\/\S+/;
 const xLen = t => [...t.replace(/https?:\/\/\S+/g, 'x'.repeat(23))].reduce((n,c)=> n + (c.codePointAt(0) <= 0x10FF ? 1 : 2), 0);
+const tagCount = t => ((t||'').match(/#[^\s#]+/g) || []).length;
+const joined = v => (v.body||'') + (v.tags ? '\n\n' + v.tags : '');
 function lenOf(key, d){
-  const v = vals(key), raw = v[d.f] || '';
-  if(d.total) return [...((v.body||'') + (v.tags ? '\n\n' + v.tags : ''))].length;
+  const v = vals(key), raw = d.total ? joined(v) : (v[d.f] || '');
   return d.w ? xLen(raw) : [...raw].length;
 }
 function overOf(key, d){
   const v = vals(key), raw = v[d.f] || '';
-  if(d.tags && (raw.match(/#[^\s#]+/g) || []).length > d.tags) return true;
+  if(d.tags && tagCount(raw) > d.tags) return true;
   if(d.noEmoji && EMOJI.test(raw)) return true;
   const lim = d.total || d.max; return !!lim && lenOf(key, d) > lim;
 }
+const warnOf = (key, d) => !!d.rec && tagCount(vals(key)[d.f]) > d.rec;
 function cntText(key, d){
   const v = vals(key);
-  if(d.tags) return `${(v.tags.match(/#[^\s#]+/g) || []).length} / ${d.tags}`;
+  if(d.f==='tags'){ const n = tagCount(v.tags); return d.rec && n > d.rec ? `${n}個（おすすめは${d.rec}個まで）` : `${n} / ${d.rec || d.tags}個`; }
   if(d.noEmoji && EMOJI.test(v[d.f]||'')) return '絵文字は入れられません';
+  // X は「日本語1字＝2」で数えるので、ほかと同じ「字」で見せる（日本語なら140字まで）
+  if(d.w) return `${Math.ceil(lenOf(key, d) / 2)} / 140字`;
   const lim = d.total || d.max;
   return lim ? `${lenOf(key, d)} / ${lim}` : `${lenOf(key, d)}`;
 }
-/** 予約するときの1つの文（Instagram は本文のあとにタグ） */
+/** リンクの案内：URL を書いても押せない SNS */
+const LINK_DEAD = { ig:1, tt:1 };
+function linkHint(key){
+  return LINK_DEAD[snsOf(key)] && URL_RE.test(vals(key).body || '') ? 'この SNS では URL を押せません。「ご予約はプロフィールのリンクから」がおすすめです' : '';
+}
+/** 予約するときの1つの文（本文のあとにタグ） */
 function captionOf(key){
   const v = vals(key);
   return [v.title, v.body, v.tags].filter(Boolean).join('\n\n');
@@ -585,15 +632,21 @@ let pickFor = null;
 const fileIn = $('#file');
 function pickPhoto(key){
   pickFor = key;
-  fileIn.accept = LIVE ? 'image/jpeg,image/png,image/heic,image/webp' : 'image/*,video/*';
+  const k = mediaRule(key).kind;
+  fileIn.accept = LIVE && snsOf(key)==='ig' && fmtOf(key)==='フィード' ? 'image/jpeg,image/png,image/heic,image/webp'
+    : k==='image' ? 'image/*' : k==='video' ? 'video/*' : 'image/*,video/*';
   fileIn.click();
 }
 fileIn.addEventListener('change', ()=>{
   const f = fileIn.files[0]; fileIn.value = '';
   if(!f || !pickFor || !/^(image|video)\//.test(f.type)) return;
-  if(LIVE && f.type.startsWith('video')){ toast('動画は準備中です。いまは写真だけ入れられます'); return; }
-  if(cardMedia[pickFor]) URL.revokeObjectURL(cardMedia[pickFor].url);
-  cardMedia[pickFor] = {file:f, url:URL.createObjectURL(f), video:f.type.startsWith('video')};
+  const key = pickFor;
+  if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url);
+  const m = cardMedia[key] = {file:f, url:URL.createObjectURL(f), video:f.type.startsWith('video')};
+  // 縦横と長さを読んで、形に合うかを確かめる
+  if(m.video){ const v = document.createElement('video'); v.preload = 'metadata';
+    v.onloadedmetadata = () => { m.w = v.videoWidth; m.h = v.videoHeight; m.dur = v.duration; render(); }; v.src = m.url; }
+  else { const i = new Image(); i.onload = () => { m.w = i.naturalWidth; m.h = i.naturalHeight; render(); }; i.src = m.url; }
   render();
 });
 
@@ -612,18 +665,19 @@ function draftFor(key){
     const emo = sy && sy.emoji ? (sy.emojis[0] || '✨') : '';
     const opener = own && own.count >= 3 && own.opener ? own.opener
       : who==='me' ? `${shop}の${staff}です。` : (sy && sy.opener) || `${shop}です。`;
-    lines.push(opener);
+    // 型（12/11）：1行目は何の知らせか／だれに向けてか／最後に「次にすること」を1つだけ（CTA は SNS ごとに vals で足す）
+    lines.push('【新しいスタイルのご紹介】');
+    lines.push('イメージを変えたい方へ。');
+    lines.push('', opener);
     lines.push('今日のスタイルをご紹介します' + (emo ? ' ' + emo : '。'));
     const footer = sy && sy.footer;
-    const tail = [];
-    if(st.always && !(footer && footer.includes(st.always))) tail.push(st.always);
-    if(footer && footer !== opener) tail.push(footer);
-    if(tail.length) lines.push('', ...tail);
+    if(st.always && !(footer && footer.includes(st.always))) lines.push(st.always);
+    if(footer && footer !== opener && !/予約/.test(footer)) lines.push(footer);
     const tags = [...new Set([...(who==='shop' ? (st.igTags||'').split(/\s+/) : []), ...((sy && sy.tags) || []),
       ...(who==='me' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : [])].filter(t=>t.startsWith('#')))].slice(0,15);
     return { body: lines.join('\n'), tags: tags.join(' ') };
   }
-  lines.push(`${shop}です。`);
+  lines.push('【新しいスタイルのご紹介】', 'イメージを変えたい方へ。', '', `${shop}です。`);
   if(st.always) lines.push(st.always);
   return { body: lines.join('\n'), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
 }
@@ -635,14 +689,19 @@ function vals(key){
   const b = draftFor('ig:' + (key.split(':')[1] || 'shop')), plain = b.body.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+$/gm, '');
   const tagList = (b.tags || '').split(/\s+/).filter(Boolean);
   const url = st.bookUrl || '';
+  const lines = b.body.split('\n');
+  const head = lines[0] || '';
+  const ctaProfile = 'ご予約はプロフィールのリンクから';
+  const ctaUrl = url ? `ご予約はこちら ${url}` : ctaProfile;
+  const withCta = (body, cta) => [body, cta].filter(Boolean).join('\n\n');
   const v = {
-    ig:  { body: b.body, tags: b.tags },
-    x:   { body: [b.body.split('\n').filter(Boolean).slice(0,2).join('\n'), (st.xTags || tagList.slice(0,2).join(' ')), url].filter(Boolean).join('\n') },
-    th:  { body: b.body, topic: (tagList[0] || '#ヘアスタイル').replace(/^#/, '').replace(/[.&]/g, '') },
-    fb:  { body: [b.body, url].filter(Boolean).join('\n\n') },
-    tt:  { title: '今日のスタイル', body: [b.body, b.tags].filter(Boolean).join('\n\n'), privacy: '' },
-    pin: { title: `${shop ? shop + '｜' : ''}今日のヘアスタイル`.slice(0,100), body: plain.slice(0,800), link: st.pinLink || url, board: st.pinBoard || '' },
-    sb:  { title: '今日のおすすめスタイル', body: [plain, st.sbFoot].filter(Boolean).join('\n\n'), cat: st.sbCat || 'おすすめスタイル' },
+    ig:  { body: withCta(b.body, ctaProfile), tags: tagList.slice(0,5).join(' ') },
+    x:   { body: [head, ctaUrl].filter(Boolean).join('\n'), tags: (st.xTags || tagList.slice(0,2).join(' ')) },
+    th:  { body: withCta(b.body, ctaUrl), topic: (tagList[0] || '#ヘアスタイル').replace(/^#/, '').replace(/[.&]/g, '') },
+    fb:  { body: withCta(b.body, ctaUrl) },
+    tt:  { body: [withCta(b.body, ctaProfile), tagList.slice(0,5).join(' ')].filter(Boolean).join('\n\n'), privacy: '' },
+    pin: { title: `${head.replace(/[【】]/g,'')}${shop ? '｜' + shop : ''}`.slice(0,100), body: plain.slice(0,800), link: st.pinLink || url, board: st.pinBoard || '' },
+    sb:  { title: head.replace(/[【】]/g,'').replace(/\p{Extended_Pictographic}\uFE0F?/gu,'').slice(0,25), body: [plain, st.sbFoot, 'ご予約はこちらのページから'].filter(Boolean).join('\n\n'), cat: st.sbCat || 'おすすめスタイル' },
   }[id] || { body: b.body };
   return (captions[key] = v);
 }
@@ -653,11 +712,33 @@ function fieldHtml(key, d){
   if(d.sel) box = `<select ${name} required aria-label="${d.ph}"><option value="" disabled${val?'':' selected'}>${d.ph}</option>${d.sel.map(o=>`<option${o===val?' selected':''}>${o}</option>`).join('')}</select>`;
   else if(d.area) box = `<textarea ${name} placeholder="${d.ph}" aria-label="${d.ph}">${esc(val)}</textarea>`;
   else box = `<input ${name} type="${d.url?'url':'text'}" value="${esc(val)}" placeholder="${d.ph}" aria-label="${d.ph}">`;
-  const cnt = (d.max || d.total || d.tags || d.noEmoji) && !(d.total && !d.area && !d.tags)
-    ? `<span class="cnt${overOf(key,d)?' over':''}" data-cnt="${key}|${d.f}">${cntText(key,d)}</span>` : '';
+  const cnt = (d.max || d.total || d.tags || d.rec || d.noEmoji) && !(d.total && !d.area && d.f!=='tags')
+    ? `<span class="cnt${overOf(key,d)?' over':warnOf(key,d)?' warn':''}" data-cnt="${key}|${d.f}">${cntText(key,d)}</span>` : '';
   return `<div class="fld${d.title?' title':''}">${box}${cnt}</div>`;
 }
-const formOk = key => (FORMS[snsOf(key)] || []).every(d => !overOf(key, d) && !(d.sel && !vals(key)[d.f]));
+const formOk = key => formsFor(key).every(d => !overOf(key, d) && !(d.sel && !vals(key)[d.f]));
+/** 素材が形に合っているか（合わなければ理由を返す） */
+function mediaProblem(key){
+  const m = cardMedia[key], r = mediaRule(key);
+  if(!m) return '';
+  if(r.kind==='image' && m.video) return 'この形には写真を入れてください';
+  if(r.kind==='video' && !m.video) return 'この形には動画を入れてください';
+  if(r.vertical && m.video && m.w && m.h / m.w < 1.6) return '縦長（9:16）の動画にしてください';
+  if(r.maxSec && m.video && m.dur > r.maxSec) return `動画は${r.maxSec >= 60 ? Math.round(r.maxSec/60) + '分' : r.maxSec + '秒'}までです`;
+  return '';
+}
+/** 予約できない理由（いちばん先に直すもの1つ） */
+function whyNot(t){
+  const name = t.s.id==='ig' && fmtOf(t.key)!=='フィード' ? `Instagram ${fmtOf(t.key)}` : t.s.name;
+  if(LIVE && t.s.id==='ig' && fmtOf(t.key)!=='フィード') return `${name}は準備中です（いまはフィードだけ）`;
+  if(!cardMedia[t.key] && !mediaRule(t.key).optional) return `${name}：${{video:'動画', image:'写真'}[mediaRule(t.key).kind] || '写真か動画'}を入れてください`;
+  const mp = mediaProblem(t.key); if(mp) return `${name}：${mp}`;
+  for(const d of formsFor(t.key)){
+    if(d.sel && !vals(t.key)[d.f]) return `${name}：${d.ph.replace('を選ぶ','')}を選んでください`;
+    if(overOf(t.key, d)) return `${name}：${d.noEmoji && EMOJI.test(vals(t.key)[d.f]||'') ? '絵文字を消してください' : d.f==='tags' && d.tags && tagCount(vals(t.key).tags) > d.tags ? `タグは${d.tags}個までです` : '文字が多すぎます'}`;
+  }
+  return '';
+}
 
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>';
@@ -667,11 +748,13 @@ function chipHtml(attr, at){
 }
 function imgHtml(key){
   const m = cardMedia[key];
-  if(!m) return `<button type="button" class="cimg empty" data-pick="${key}" aria-label="写真を入れる">${PLUS}</button>`;
-  return `<div class="cimg">${m.video ? `<video src="${m.url}" muted playsinline loop autoplay></video>` : `<img src="${m.url}" alt="" data-pick="${key}">`}
-    <button type="button" class="x" data-unpick="${key}" aria-label="写真を外す">×</button></div>`;
+  const r = mediaRule(key), vert = r.vertical && r.kind==='video';
+  if(!m) return `<button type="button" class="cimg empty${vert?' tall':''}${r.optional?' small':''}" data-pick="${key}" aria-label="${r.kind==='video'?'動画':'写真'}を入れる">${PLUS}${r.kind==='video'?'<span class="kind">動画</span>':''}</button>`;
+  const mp = mediaProblem(key);
+  return `<div class="cimg${m.video && m.h > m.w ? ' tall' : ''}">${m.video ? `<video src="${m.url}" muted playsinline loop autoplay></video>` : `<img src="${m.url}" alt="" data-pick="${key}">`}
+    <button type="button" class="x" data-unpick="${key}" aria-label="外す">×</button></div>${mp ? `<p class="mwarn">${mp}</p>` : ''}`;
 }
-const cardOk = key => !!cardMedia[key] && formOk(key);
+
 
 function render(){
   const chosen = targets();
@@ -684,14 +767,24 @@ function render(){
     <article class="draft" style="--g:${s.g}">
       <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>`:''}
         ${chipHtml(`data-time="${key}"${sync?' disabled':''}`, atOf(key))}</div>
+      ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
       ${imgHtml(key)}
-      ${(FORMS[s.id] || FORMS.fb).map(d => fieldHtml(key, d)).join('')}
+      ${s.id==='ig' && fmtOf(key)==='ストーリーズ' ? `<p class="hint2">文字は写真の中に入れます。リンクはリンクスタンプで付けます</p>` : ''}
+      ${formsFor(key).map(d => fieldHtml(key, d)).join('')}
+      <p class="hint2" data-lh="${key}"${linkHint(key)?'':' hidden'}>${linkHint(key)}</p>
     </article>`).join('');
 
+  list.querySelectorAll('textarea').forEach(grow);
   $('#dock').classList.toggle('on', chosen.length>0);
-  const go = $('#go');
-  go.disabled = chosen.length===0 || !chosen.every(t => cardOk(t.key));
+  paintGo(chosen);
+}
+/** 文の長さに合わせて欄をのばす（全部見えるように） */
+function grow(ta){ ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+function paintGo(chosen = targets()){
+  const go = $('#go'), why = chosen.map(whyNot).find(Boolean) || '';
+  go.disabled = chosen.length===0 || !!why;
   go.textContent = chosen.length ? '予約する' : '';
+  $('#why').textContent = why; $('#why').hidden = !why;
 }
 
 list.addEventListener('click', e=>{
@@ -699,6 +792,9 @@ list.addEventListener('click', e=>{
   const u = e.target.closest('[data-unpick]');
   if(u){ const k = u.dataset.unpick; URL.revokeObjectURL(cardMedia[k].url); delete cardMedia[k]; render(); return; }
   const t = e.target.closest('[data-time]'); if(t && !t.disabled) openTime(t.dataset.time);
+  const f = e.target.closest('[data-fmt]');
+  if(f){ const [k, v] = f.dataset.fmt.split('|'); fmt[k] = v; store.set('igFmt', JSON.stringify(fmt));
+    if(cardMedia[k] && mediaProblem(k)){ /* 形が変わって合わなくなった素材は、そのまま知らせる */ } render(); }
 });
 $('#drafts').addEventListener('click', e=>{
   if(e.target.closest('#syncBtn')){ sync = !sync; store.set('syncTime', sync?'1':'0'); render(); return; }
@@ -748,11 +844,13 @@ $('#tOk').addEventListener('click', ()=>{
 function onField(e){
   const t = e.target.closest('[data-f]'); if(!t) return;
   const key = t.dataset.k; vals(key)[t.dataset.f] = t.value;
-  (FORMS[snsOf(key)] || []).forEach(d=>{
+  if(t.tagName === 'TEXTAREA') grow(t);
+  formsFor(key).forEach(d=>{
     const c = list.querySelector(`[data-cnt="${key}|${d.f}"]`);
-    if(c){ c.textContent = cntText(key, d); c.classList.toggle('over', overOf(key, d)); }
+    if(c){ c.textContent = cntText(key, d); c.classList.toggle('over', overOf(key, d)); c.classList.toggle('warn', !overOf(key, d) && warnOf(key, d)); }
   });
-  $('#go').disabled = !targets().every(x => cardOk(x.key));
+  const lh = list.querySelector(`[data-lh="${key}"]`); if(lh){ lh.textContent = linkHint(key); lh.hidden = !lh.textContent; }
+  paintGo();
 }
 list.addEventListener('input', onField);
 list.addEventListener('change', onField);
@@ -777,7 +875,7 @@ async function toInstagramJpeg(file){
 $('#go').addEventListener('click', async ()=>{
   if(!LIVE){ toast('見本の画面なので、まだ予約はされません'); return; }
   const go = $('#go'); go.disabled = true; go.textContent = '予約しています…';
-  const chosen = targets().filter(t=>LIVE_SNS.includes(t.s.id) && cardMedia[t.key] && !cardMedia[t.key].video);
+  const chosen = targets().filter(t=>LIVE_SNS.includes(t.s.id) && fmtOf(t.key)==='フィード' && cardMedia[t.key] && !cardMedia[t.key].video);
   try{
     // 同じ写真は1回だけ送る
     const files = [...new Set(chosen.map(t => cardMedia[t.key].file))];
@@ -859,13 +957,12 @@ function groups(){
     {icon:sn('ig'), body:
       igWho('shop','お店のアカウント') + igWho('me','自分のアカウント') +
       hint('プロアカウント（ビジネスかクリエイター）でつないでください。個人のアカウントも無料で切りかえられます') +
-      fChips('igType','投稿の形',['フィード','リール','ストーリーズ'],(st.igType||'フィード').split(',')) +
       fArea('igTags','いつものハッシュタグ','#恵比寿美容室 #髪質改善')},
-    {icon:sn('fb'), body: connectBtn(sn('fb')) + (LIVE?soon:'') + fText('fbPage','投稿するページ','Hair Salon Lumière')},
-    {icon:sn('th'), body: connectBtn(sn('th')) + (LIVE?soon:hint('Instagram と同じアカウントでつながります')) + fAt('thUser','アカウント名','lumiere_ebisu')},
-    {icon:sn('x'), body: connectBtn(sn('x')) + (LIVE?soon:'') + fAt('xUser','アカウント名','lumiere_ebisu') + fText('xTags','いつものハッシュタグ（1〜2個）','#恵比寿美容室')},
-    {icon:sn('tt'), body: connectBtn(sn('tt')) + (LIVE?soon:'') + fAt('ttUser','アカウント名','lumiere_ebisu') +
-      fSelect('ttScope','公開する範囲',['みんな','フォロワー','自分だけ'],'みんな') + hint('TikTok の審査が終わるまでは「自分だけ」で投稿されます')},
+    {icon:sn('fb'), body: connectBtn(sn('fb')) + (LIVE?soon:'')},
+    {icon:sn('th'), body: connectBtn(sn('th')) + (LIVE?soon:hint('Instagram と同じアカウントでつながります'))},
+    {icon:sn('x'), body: connectBtn(sn('x')) + (LIVE?soon:'') + fText('xTags','いつものハッシュタグ（1〜2個）','#恵比寿美容室')},
+    {icon:sn('tt'), body: connectBtn(sn('tt')) + (LIVE?soon:'') +
+      hint('公開範囲は、投稿のたびに選びます（TikTok の決まり）')},
     {icon:sn('pin'), body: connectBtn(sn('pin')) + (LIVE?soon:'') + fText('pinBoard','ピンを入れるボード','ヘアスタイル') + fText('pinLink','ピンのリンク先','予約ページのURLと同じ','url')},
     {icon:sn('sb'), body:
       (LIVE ? hint('サロンボードは、いまの仕組み（Muse）で投稿しています。ここでの登録は準備中です') : '') +
