@@ -58,10 +58,10 @@
   .glow{width:260px;height:120px;right:-60px;bottom:6%;filter:blur(38px);opacity:.75;
     background:linear-gradient(90deg,var(--coral),var(--purple-hi),var(--teal))}
 
-  .wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 16px 170px}
+  .wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 12px 170px}
 
   /* 店名と名前：同じ字で横にならべる */
-  header.me{display:flex;align-items:center;gap:12px;padding:8px 4px 14px 10px}
+  header.me{display:flex;align-items:center;gap:12px;padding:8px 4px 22px 10px}
   header.me .names{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;font-family:"Cormorant Garamond","Shippori Mincho",serif;font-size:15px;font-weight:500;letter-spacing:.08em;color:#8C8189}
 
   /* ガラスの板 */
@@ -112,10 +112,11 @@
   /* SNS のアイコン：各アプリのアイコンと同じ見た目（背景の色ごと）。選ぶとチェックがついて少し浮く */
   .where{display:block;margin-top:4px}
   .is-join .where,.is-join .drafts{display:none!important}
-  .sns{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 8px;justify-items:center}
+  /* 12/12 まなさん：せまく感じる → 上の余白と、アイコンどうしの間を広く */
+  .sns{display:grid;grid-template-columns:repeat(4,1fr);gap:26px 10px;justify-items:center;padding:18px 2px 8px}
   .sn{background:none;border:0;cursor:pointer;padding:0}
   .sn .ic{
-    position:relative;width:60px;height:60px;border-radius:22px;display:grid;place-items:center;overflow:visible;
+    position:relative;width:56px;height:56px;border-radius:20px;display:grid;place-items:center;overflow:visible;
     background:var(--g);color:#fff;border:1.5px solid rgba(255,255,255,.6);
     box-shadow:inset 0 2px 4px rgba(255,255,255,.3), 0 12px 18px -12px rgba(70,60,90,.45);
     transition:transform .25s cubic-bezier(.3,1.6,.5,1), box-shadow .25s;
