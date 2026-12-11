@@ -18,6 +18,8 @@
     --ink-soft:#6E6672;
     --purple:#7C68EE;    /* Primary Button */
     --purple-hi:#AE82EF;
+    --fresh:linear-gradient(135deg,#B6AAFF,#9184F8 55%,#88AEF6);   /* 投稿時間の色：爽やかなむらさき（12/11） */
+    --fresh-ink:#6F62EE;
     --teal:#7DCBCB;      /* Secondary Button */
     --mist:#C0E7EF;
     --coral:#FCC2BA;     /* 虹色カード */
@@ -335,12 +337,12 @@
   /* 日と時間のチップ（カードのいちばん上） */
   .draft .hd .tchip{margin-left:auto}
   .tchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 10px;border-radius:16px;cursor:pointer;font:inherit;font-size:14.5px;font-weight:700;text-align:left;
-    color:var(--purple);background:linear-gradient(180deg,#fff,var(--pill));border:1.5px solid var(--edge);box-shadow:0 8px 14px -10px rgba(70,60,90,.5)}
+    color:var(--fresh-ink);background:linear-gradient(180deg,#fff,var(--pill));border:1.5px solid var(--edge);box-shadow:0 8px 14px -10px rgba(70,60,90,.5)}
   .tchip svg{width:20px;height:20px;flex:none}
   .tchip .tt2{display:grid;line-height:1.25}
   .tchip .tt2 small{font-size:10.5px;font-weight:700;opacity:.75}
   .tchip[hidden]{display:none}
-  .tchip.set{color:#fff;background:linear-gradient(180deg,var(--purple-hi),var(--purple));border-color:rgba(255,255,255,.6)}
+  .tchip.set{color:#fff;background:var(--fresh);border-color:rgba(255,255,255,.7);box-shadow:0 10px 18px -10px rgba(120,140,240,.8)}
   .tchip:disabled{cursor:default}
   .tchip.set .tt2 small{opacity:.9}
   /* SNS のアイコンの下：全部を同じ日時にするボタン（目立つように大きく） */
@@ -351,18 +353,17 @@
     box-shadow:0 14px 26px -16px rgba(70,60,90,.55),inset 0 1px 0 #fff;-webkit-tap-highlight-color:transparent;transition:transform .25s,box-shadow .25s}
   .syncbig:active{transform:scale(.98)}
   .syncbig .ic2{flex:none;width:40px;height:40px;border-radius:14px;display:grid;place-items:center;color:#fff;
-    background:linear-gradient(180deg,var(--purple-hi),var(--purple));box-shadow:0 8px 14px -8px rgba(124,104,238,.9)}
+    background:var(--fresh);box-shadow:0 8px 14px -8px rgba(120,140,240,.9)}
   .syncbig .ic2 svg{width:22px;height:22px}
   .syncbig .tx{display:grid;gap:1px;min-width:0}
   .syncbig b{font-size:15.5px;font-weight:700}
   .syncbig small{font-size:12px;color:var(--ink-soft)}
-  .syncbig[aria-pressed="true"]{color:#fff;background:linear-gradient(180deg,var(--purple-hi),var(--purple));border-color:rgba(255,255,255,.6);
-    box-shadow:0 16px 28px -14px rgba(124,104,238,.95),inset 0 1px 0 rgba(255,255,255,.5)}
-  .syncbig[aria-pressed="true"] .ic2{background:rgba(255,255,255,.22);box-shadow:none}
-  .syncbig[aria-pressed="true"] small{color:rgba(255,255,255,.85)}
-  .syncbig[aria-pressed="true"] b{font-size:18px;font-variant-numeric:tabular-nums}
+  /* 決めたあとは、薄い色のガラス（12/11 まなさん：薄めに） */
+  .syncbig[aria-pressed="true"]{background:linear-gradient(135deg,rgba(226,221,255,.88),rgba(212,230,252,.72));border-color:rgba(255,255,255,.9);
+    box-shadow:0 14px 26px -16px rgba(120,140,240,.6),inset 0 1px 0 #fff}
+  .syncbig[aria-pressed="true"] b{font-size:18px;font-variant-numeric:tabular-nums;color:var(--fresh-ink)}
   .syncoff{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:16px;line-height:1;
-    color:#fff;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5)}
+    color:var(--fresh-ink);background:rgba(255,255,255,.7);border:1px solid #fff}
   .syncoff[hidden]{display:none}
   /* 下からふわっと出る板 */
   .tsheet{position:fixed;inset:0;z-index:40;pointer-events:none}
@@ -383,7 +384,7 @@
   .tbtns{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
   .tbtns button{height:54px;border-radius:999px;cursor:pointer;font:inherit;font-size:16px;font-weight:700}
   .tauto{color:var(--ink-soft);background:rgba(255,255,255,.8);border:1.5px solid var(--edge)}
-  .tok{color:#fff;border:1.5px solid rgba(255,255,255,.55);background:linear-gradient(180deg,var(--purple-hi),var(--purple));box-shadow:0 16px 22px -12px rgba(124,104,238,.85)}
+  .tok{color:#fff;border:1.5px solid rgba(255,255,255,.7);background:var(--fresh);box-shadow:0 16px 22px -12px rgba(120,140,240,.85)}
   .draft .hd{align-items:center;gap:8px}
   .draft .hd small{font-size:12px;color:#8C8189}
 
