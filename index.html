@@ -475,9 +475,13 @@
   .tauto{color:var(--ink-soft);background:rgba(255,255,255,.8);border:1.5px solid var(--edge)}
   .tok{color:#fff;border:1.5px solid rgba(255,255,255,.7);background:var(--fresh);box-shadow:0 16px 22px -12px rgba(120,140,240,.85)}
   /* 日にちの帯（2週間・横にすべらせる）／いつもの時間（押すだけで決まる） */
-  .tdays{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:4px 20px 6px;scrollbar-width:none}
+  /* スルスル動くように：1つずつ止まる吸いつき（snap）はやめ、指を離したあとも惰性ですべる。はしは、ふわっと消える */
+  .tdays{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:4px 20px 8px;scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;will-change:scroll-position;cursor:grab;
+    -webkit-mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent)}
+  .tdays.drag{cursor:grabbing}.tdays.drag button{pointer-events:none}
   .tdays::-webkit-scrollbar{display:none}
-  .tdays button{flex:none;width:58px;height:66px;border-radius:20px;scroll-snap-align:start;cursor:pointer;font:inherit;display:grid;place-content:center;gap:2px;
+  .tdays button{flex:none;width:58px;height:66px;border-radius:20px;cursor:pointer;font:inherit;display:grid;place-content:center;gap:2px;
     border:1.5px solid var(--edge);background:rgba(255,255,255,.75);color:var(--ink);font-variant-numeric:tabular-nums;transition:transform .25s,background .25s}
   .tdays small{font-size:11px;font-weight:700;color:var(--ink-soft)}
   .tdays b{font-size:20px;font-weight:700;line-height:1}
@@ -1174,6 +1178,21 @@ function drawHabit(){
     return `<button type="button" data-ht="${t}"${timeBad(at) ? ' disabled' : ''}>${hm}</button>`;
   }).join('');
 }
+(function(){
+  const el = $('#tDays'); let x0 = 0, l0 = 0, v = 0, lastX = 0, lastT = 0, moved = false, raf = 0, down = false;
+  el.addEventListener('pointerdown', e => { if(e.pointerType !== 'mouse') return; cancelAnimationFrame(raf);
+    down = true; moved = false; x0 = lastX = e.clientX; l0 = el.scrollLeft; lastT = performance.now(); v = 0; });
+  addEventListener('pointermove', e => { if(!down) return;
+    if(Math.abs(e.clientX - x0) > 4){ moved = true; el.classList.add('drag'); }
+    const t = performance.now(); v = (e.clientX - lastX) / Math.max(1, t - lastT); lastX = e.clientX; lastT = t;
+    el.scrollLeft = l0 - (e.clientX - x0); });
+  addEventListener('pointerup', () => { if(!down) return; down = false;
+    setTimeout(() => el.classList.remove('drag'), 0);
+    if(!moved) return;
+    let sp = -v * 16;   // 離したときの速さのまま、少しずつゆるめる
+    const glide = () => { el.scrollLeft += sp; sp *= 0.94; if(Math.abs(sp) > 0.4) raf = requestAnimationFrame(glide); };
+    raf = requestAnimationFrame(glide); });
+})();
 function setDay(n){
   tDay = n; $('#tErr').hidden = true;
   $('#tDays').querySelectorAll('[data-day]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.day === n));
