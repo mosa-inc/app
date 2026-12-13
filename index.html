@@ -799,7 +799,9 @@ function mediaProblem(key){
 /** 予約できない理由（いちばん先に直すもの1つ） */
 function whyNot(t){
   const name = t.s.id==='ig' && fmtOf(t.key)!=='フィード' ? `Instagram ${fmtOf(t.key)}` : t.s.name;
-  if(LIVE && t.s.id==='ig' && fmtOf(t.key)!=='フィード') return `${name}は準備中です（いまはフィードだけ）`;
+  if(LIVE && t.s.id==='ig' && fmtOf(t.key)==='ストーリーズ') return `${name}は準備中です（いまはフィードとリール）`;
+  if(LIVE && cardMedia[t.key] && cardMedia[t.key].video && !/^video\/(mp4|quicktime)$/.test(cardMedia[t.key].file.type)) return `${name}：動画は mp4 か mov にしてください`;
+  if(LIVE && cardMedia[t.key] && cardMedia[t.key].video && cardMedia[t.key].file.size > 200*1024*1024) return `${name}：動画は200MBまでにしてください`;
   if(!cardMedia[t.key] && !mediaRule(t.key).optional) return `${name}：${{video:'動画', image:'写真'}[mediaRule(t.key).kind] || '写真か動画'}を入れてください`;
   const mp = mediaProblem(t.key); if(mp) return `${name}：${mp}`;
   for(const d of formsFor(t.key)){
@@ -954,20 +956,39 @@ async function toInstagramJpeg(file){
   return c.toDataURL('image/jpeg', 0.88);
 }
 
+/** 動画を小分け（4MB ずつ）で受付係に送る → 番号を返す。途中で切れたら、同じところから3回まで送りなおす */
+async function sendVideo(file, onProgress){
+  const st = await api('upStart', { size: file.size, type: file.type });
+  let off = 0, tries = 0;
+  while(true){
+    const part = new Uint8Array(await file.slice(off, off + st.chunk).arrayBuffer());
+    let bin = ''; for(let i=0;i<part.length;i+=0x8000) bin += String.fromCharCode.apply(null, part.subarray(i, i+0x8000));
+    let r;
+    try{ r = await api('upChunk', { id: st.id, offset: off, data: btoa(bin) }); tries = 0; }
+    catch(err){ if(++tries > 3) throw err; continue; }
+    off = r.next; onProgress(Math.min(100, Math.round(off / file.size * 100)));
+    if(r.done) return st.id;
+  }
+}
+
 $('#go').addEventListener('click', async ()=>{
   if(!LIVE){ toast('見本の画面なので、まだ予約はされません'); return; }
   const go = $('#go'); go.disabled = true; go.textContent = '予約しています…';
-  const chosen = targets().filter(t=>LIVE_SNS.includes(t.s.id) && (t.s.id!=='ig' || fmtOf(t.key)==='フィード') && cardMedia[t.key] && !cardMedia[t.key].video);
+  const isReel = t => t.s.id==='ig' && fmtOf(t.key)==='リール' && cardMedia[t.key] && cardMedia[t.key].video;
+  const chosen = targets().filter(t=>LIVE_SNS.includes(t.s.id) && cardMedia[t.key] && (isReel(t) || (t.s.id!=='ig' || fmtOf(t.key)==='フィード') && !cardMedia[t.key].video));
   try{
     // 同じ写真は1回だけ送る
-    const files = [...new Set(chosen.map(t => cardMedia[t.key].file))];
+    const files = [...new Set(chosen.filter(t=>!isReel(t)).map(t => cardMedia[t.key].file))];
     const images = [];
     for(const f of files) images.push(await toInstagramJpeg(f));
+    // 動画は小分けにして先に送る（同じ動画は1回だけ）
+    const vids = new Map();
+    for(const f of new Set(chosen.filter(isReel).map(t => cardMedia[t.key].file))) vids.set(f, await sendVideo(f, p => { go.textContent = `動画を送っています ${p}%`; }));
     const out = await api('schedule', { images, sync, targets: chosen.map(t=>{
       const at = atOf(t.key);
       // サロンボードは欄ごと（タイトル・本文・カテゴリー）に渡す。Muse がそのまま入れる
       const v = vals(t.key), caption = t.s.id==='sb' ? JSON.stringify({ title: v.title||'', body: v.body||'', cat: v.cat||'' }) : captionOf(t.key);
-      return { sns:t.s.id, who:t.who, caption, img: files.indexOf(cardMedia[t.key].file), at: at ? at.toISOString() : undefined };
+      return { sns:t.s.id, who:t.who, caption, img: files.indexOf(cardMedia[t.key].file), video: isReel(t) ? vids.get(cardMedia[t.key].file) : undefined, at: at ? at.toISOString() : undefined };
     }) });
     ME = out;
     chosen.forEach(t=>{ URL.revokeObjectURL(cardMedia[t.key].url); delete cardMedia[t.key]; delete cardAt[t.key]; delete captions[t.key]; });
