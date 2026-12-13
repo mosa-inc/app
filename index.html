@@ -335,6 +335,12 @@
   .cimg img,.cimg video{width:100%;height:100%;object-fit:cover;display:block}
   .cimg .x{position:absolute;right:8px;top:8px;width:32px;height:32px;border-radius:50%;border:1px solid var(--edge);cursor:pointer;
     background:rgba(244,237,239,.85);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:15px;line-height:1}
+  /* 写真の補正（入れた瞬間に自動。押すと「補正なし」に戻せる） */
+  .cimg .fix{position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px 4px 8px;border-radius:999px;cursor:pointer;
+    font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:1px solid var(--edge);background:rgba(244,237,239,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .cimg .fix svg{width:18px;height:18px}
+  .cimg .fix[aria-pressed=true]{color:#fff;border-color:rgba(255,255,255,.6);background:var(--fresh)}
+  .cimg .fix:disabled{opacity:.7;cursor:default}
   /* 日と時間のチップ（カードのいちばん上） */
   .draft .hd .tchip{margin-left:auto}
   .tchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 10px;border-radius:16px;cursor:pointer;font:inherit;font-size:14.5px;font-weight:700;text-align:left;
@@ -681,6 +687,16 @@ fileIn.addEventListener('change', ()=>{
   if(m.video){ const v = document.createElement('video'); v.preload = 'metadata';
     v.onloadedmetadata = () => { m.w = v.videoWidth; m.h = v.videoHeight; m.dur = v.duration; render(); }; v.src = m.url; }
   else { const i = new Image(); i.onload = () => { m.w = i.naturalWidth; m.h = i.naturalHeight; render(); }; i.src = m.url; }
+  // 写真は入れた瞬間に、スマホの中で自然に補正する（前に「補正なし」にした人は、元のまま）
+  if(!m.video){
+    m.orig = f; m.fixState = 'busy';
+    autoFix(f).then(fixed => {
+      if(cardMedia[key] !== m) return;
+      m.fixed = fixed; m.fixState = 'done';
+      if(store.get('autoFix') !== '0'){ URL.revokeObjectURL(m.url); m.file = fixed; m.url = URL.createObjectURL(fixed); }
+      render();
+    }).catch(() => { m.fixState = 'none'; render(); });
+  }
   render();
 });
 
@@ -818,13 +834,22 @@ const atOf = key => sync ? syncAt : (cardAt[key] || null);
 function chipHtml(attr, at){
   return `<button type="button" class="tchip${at?' set':''}" ${attr}>${CAL}<span class="tt2"><small>${sync ? '同じ時間' : '投稿日時'}</small>${at ? atLabel(at) : 'おまかせ'}</span></button>`;
 }
+const SPARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>';
+/** 補正のボタン：補正中は「補正しています」、補正後は「補正あり」（押すと元の写真に戻る） */
+function fixHtml(key){
+  const m = cardMedia[key];
+  if(!m || m.video || m.fixState==='none') return '';
+  if(m.fixState==='busy') return `<button type="button" class="fix" disabled>${SPARK}補正しています</button>`;
+  const on = m.file === m.fixed;
+  return `<button type="button" class="fix" data-fix="${key}" aria-pressed="${on}" aria-label="${on ? '補正をやめて元の写真にする' : '自動で補正する'}">${SPARK}${on ? '補正あり' : '補正なし'}</button>`;
+}
 function imgHtml(key){
   const m = cardMedia[key];
   const r = mediaRule(key), vert = r.vertical && r.kind==='video';
   if(!m) return `<button type="button" class="cimg empty${vert?' tall':''}${r.optional?' small':''}" data-pick="${key}" aria-label="${r.kind==='video'?'動画':'写真'}を入れる">${PLUS}${r.kind==='video'?'<span class="kind">動画</span>':''}</button>`;
   const mp = mediaProblem(key);
   return `<div class="cimg${m.video && m.h > m.w ? ' tall' : ''}">${m.video ? `<video src="${m.url}" muted playsinline loop autoplay></video>` : `<img src="${m.url}" alt="" data-pick="${key}">`}
-    <button type="button" class="x" data-unpick="${key}" aria-label="外す">×</button></div>${mp ? `<p class="mwarn">${mp}</p>` : ''}`;
+    <button type="button" class="x" data-unpick="${key}" aria-label="外す">×</button>${fixHtml(key)}</div>${mp ? `<p class="mwarn">${mp}</p>` : ''}`;
 }
 
 
@@ -873,6 +898,8 @@ list.addEventListener('click', e=>{
     box.value = v; g.setAttribute('aria-pressed', hasTag(v, t));
     onField({target: box}); return;
   }
+  const fx = e.target.closest('[data-fix]');
+  if(fx){ const m = cardMedia[fx.dataset.fix]; if(m && m.fixed){ URL.revokeObjectURL(m.url); m.file = m.file === m.fixed ? m.orig : m.fixed; m.url = URL.createObjectURL(m.file); store.set('autoFix', m.file === m.fixed ? '1' : '0'); render(); } return; }
   const p = e.target.closest('[data-pick]'); if(p){ pickPhoto(p.dataset.pick); return; }
   const u = e.target.closest('[data-unpick]');
   if(u){ const k = u.dataset.unpick; URL.revokeObjectURL(cardMedia[k].url); delete cardMedia[k]; render(); return; }
@@ -943,6 +970,66 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /** Instagram の決まりに合わせる：JPEG・横は最大1440・たて横の比率は 4:5〜1.91:1（はみ出す分は中央で切る） */
+/** 写真の自動補正（無料・スマホの中だけ）：白っぽさ・色かぶり・暗さ・ねむさを、やりすぎない範囲で整える */
+async function autoFix(file){
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 2160 / Math.max(bmp.width, bmp.height));
+  const W = Math.round(bmp.width * scale), H = Math.round(bmp.height * scale);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, W, H);
+  const img = g.getImageData(0, 0, W, H), d = img.data, n = W * H;
+  // 1) ようすを調べる（間引いて）
+  const hist = new Uint32Array(256); let sr = 0, sg = 0, sb = 0, cnt = 0;
+  const step = Math.max(1, Math.floor(n / 200000)) * 4;
+  for(let i = 0; i < d.length; i += step){
+    const r = d[i], gg = d[i+1], b = d[i+2], y = (r*299 + gg*587 + b*114) / 1000 | 0;
+    hist[y]++;
+    if(y > 40 && y < 220){ sr += r; sg += gg; sb += b; cnt++; }
+  }
+  const total = hist.reduce((a, b) => a + b, 0);
+  const pct = q => { let a = 0; for(let v = 0; v < 256; v++){ a += hist[v]; if(a >= total * q) return v; } return 255; };
+  // 黒と白の位置（のばしすぎない：最大1.7倍まで）
+  let lo = Math.min(pct(0.005), 50), hi = Math.max(pct(0.995), 150);
+  if(255 / Math.max(1, hi - lo) > 1.7){ const mid = (lo + hi) / 2, half = 255 / 1.7 / 2; lo = Math.max(0, Math.min(lo, mid - half)); hi = Math.min(255, lo + 255 / 1.7); }
+  // 2) 色かぶり（灰色にそろえる・±6% まで・6割だけ）
+  const avg = cnt ? [sr/cnt, sg/cnt, sb/cnt] : [1,1,1], gray = (avg[0] + avg[1] + avg[2]) / 3;
+  const gain = avg.map(a => 1 + (Math.max(0.94, Math.min(1.06, gray / a)) - 1) * 0.6);
+  // 3) 明るさ：中くらいの明るさが暗いときだけ、少し持ち上げる
+  // 黒い背景（わざと暗い写真）は数えない：まっ黒に近いところを外した明るさで見る
+  let mean = 0, mc = 0; for(let v = 16; v < 256; v++){ mean += v * hist[v]; mc += hist[v]; } mean = mc ? mean / mc : 128;
+  const m2 = Math.max(1, Math.min(254, (mean - lo) * 255 / Math.max(1, hi - lo)));
+  const gamma = m2 < 120 ? Math.max(0.72, Math.log(120/255) / Math.log(m2/255)) : 1;
+  const lut = [0,1,2].map(ch => { const t = new Uint8ClampedArray(256);
+    for(let v = 0; v < 256; v++){
+      let x = Math.min(255, v * gain[ch]);
+      const lv = (x - lo) * 255 / Math.max(1, hi - lo);
+      x = x + (lv - x) * 0.85;                                  // 白っぽさ・暗さを8割5分だけ取る
+      x = 255 * Math.pow(Math.max(0, Math.min(1, x / 255)), gamma);
+      t[v] = x;
+    } return t; });
+  // 4) 色を少しだけ鮮やかに（くすんだ色ほど、肌が赤くなりすぎない程度に）
+  for(let i = 0; i < d.length; i += 4){
+    let r = lut[0][d[i]], gg = lut[1][d[i+1]], b = lut[2][d[i+2]];
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), sat = mx ? (mx - mn) / mx : 0;
+    const k = 0.12 * (1 - sat), y = 0.299*r + 0.587*gg + 0.114*b;
+    d[i] = r + (r - y) * k; d[i+1] = gg + (gg - y) * k; d[i+2] = b + (b - y) * k;
+  }
+  // 5) くっきり：まわりとの差を少しだけ強める（髪の毛の線が出る程度）
+  const src = new Uint8ClampedArray(d), amt = 0.35, row = W * 4;
+  for(let yy = 1; yy < H - 1; yy++) for(let x = 1; x < W - 1; x++){
+    const i = yy * row + x * 4;
+    for(let ch = 0; ch < 3; ch++){
+      const j = i + ch, blur = (src[j-4] + src[j+4] + src[j-row] + src[j+row] + src[j]) / 5;
+      d[j] = src[j] + (src[j] - blur) * amt;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  if(!blob) throw new Error('補正できませんでした');
+  return new File([blob], (file.name || 'photo').replace(/\.\w+$/, '') + '_fix.jpg', { type: 'image/jpeg' });
+}
+
 async function toInstagramJpeg(file){
   const bmp = await createImageBitmap(file);
   let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
