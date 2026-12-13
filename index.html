@@ -636,7 +636,7 @@ function formsFor(key){
           {f:'link', ph:'リンク（予約ページ）', url:1}, {f:'board', ph:'ボード'}],
     // サロンボード（12/13 本物の画面で確かめた）：投稿者・カテゴリ・タイトル25字・本文1000字（改行80回）・画像4枚・クーポン
     // 投稿者は「自分」か「お店」だけ（だれのスマホかで、自分の名前はわかる・12/13 まなさん）
-    sb:  [{f:'author', ph:'投稿者', pick:() => ['me','shop'], label: sbWhoName}, {f:'cat', ph:'カテゴリ', pick:() => SB_CATS, row:1},
+    sb:  [{f:'author', ph:'投稿者', pick:() => sbWhoOpts(), label: sbWhoName}, {f:'cat', ph:'カテゴリ', pick:() => SB_CATS, row:1},
           {f:'title', ph:'タイトル（絵文字なし）', max:25, title:1, noEmoji:1}, {f:'body', ph:'本文', area:1, max:1000, lines:80},
           {f:'coupon', ph:'クーポン', pick:() => sbInfo().coupons, none:'なし', optional:1}],
   }[id] || [{f:'body', ph:'本文', area:1}];
@@ -654,11 +654,17 @@ const DEMO_SHOP = 'Hair Salon Lumière 恵比寿店';
 /** サロンボードのブログのカテゴリ（本物の画面と同じ11こ） */
 const SB_CATS = ['こだわりの仕事道具','おすすめスタイル','サロンのNEWS','おすすめメニュー','仕事の出来事','プライベート','マイペット','お気に入りアイテム','趣味・マイブーム','ビューティー','その他'];
 const SB_MAX_IMG = 4;
-/** そのお店のサロンボードのクーポン（Muse がサロンボードから読んで知らせる） */
+/** そのお店のサロンボードの投稿者とクーポン（Muse がサロンボードから読んで知らせる） */
 function sbInfo(){
-  if(!LIVE) return { coupons: ['【新規】カット＋透明感カラー','【平日限定】髪質改善トリートメント'] };
+  if(!LIVE) return { authors: [], coupons: ['【新規】カット＋透明感カラー','【平日限定】髪質改善トリートメント'] };
   const i = (ME && ME.sbInfo) || {};
-  return { coupons: i.coupons || [] };
+  return { authors: i.authors || [], coupons: i.coupons || [] };
+}
+const sameName = (a, b) => String(a||'').replace(/[\s　]/g,'') === String(b||'').replace(/[\s　]/g,'');
+/** サロンボードに自分が投稿者として入っていない人（入りたくない人もいる）は、お店の名前だけ（12/13 まなさん） */
+function sbWhoOpts(){
+  const list = sbInfo().authors, staff = (ME && ME.staff) || '';
+  return list.length && !list.some(n => sameName(n, staff)) ? ['shop'] : ['me','shop'];
 }
 /** 投稿者のボタンの名前：自分＝このスマホの人の名前／お店＝店名 */
 const sbWhoName = w => w === 'shop' ? ((ME && ME.shop) || (LIVE ? 'お店' : DEMO_SHOP)) : ((ME && ME.staff) || (LIVE ? '自分' : 'みさき'));
@@ -915,7 +921,7 @@ function vals(key){
 }
 
 /** 投稿者：前に選んだ方（はじめは自分） */
-const sbAuthorFor = () => store.get('sbAuthor') === 'shop' ? 'shop' : 'me';
+const sbAuthorFor = () => store.get('sbAuthor') === 'shop' || !sbWhoOpts().includes('me') ? 'shop' : 'me';
 /** えらぶ欄の選択肢（クーポンは「なし」から。選択肢がなければ欄を出さない） */
 const pickOpts = d => [...(d.none ? [d.none] : []), ...((d.pick && d.pick()) || [])];
 const pickEmpty = d => d.pick && !(d.pick() || []).length;
