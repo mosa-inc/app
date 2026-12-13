@@ -123,8 +123,20 @@
   svg.tt{filter:drop-shadow(-1.2px -1px 0 #25F4EE) drop-shadow(1.2px 1px 0 #FE2C55)}
   .sn[aria-pressed="true"] .ic{
     transform:translateY(-3px);
-    box-shadow:inset 0 3px 5px rgba(255,255,255,.45), 0 0 0 3px rgba(255,255,255,.9), 0 18px 26px -8px var(--c);
+    box-shadow:inset 0 3px 5px rgba(255,255,255,.45), 0 18px 26px -8px var(--c);
   }
+  /* 選んだしるし：チェックではなく、まわりの枠がキラキラ光ってまわる（12/13 まなさん） */
+  @property --spin{syntax:'<angle>';inherits:false;initial-value:0deg}
+  .sn[aria-pressed="true"] .ic::after{
+    content:'';position:absolute;inset:-7px;border-radius:27px;padding:4px;pointer-events:none;
+    background:conic-gradient(from var(--spin), #fff 0deg, #FF8FB1 45deg, #AE82EF 100deg, #7C68EE 150deg, #fff 185deg, #88AEF6 230deg, #7DCBCB 280deg, #FFD38A 325deg, #fff 360deg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    filter:drop-shadow(0 0 4px rgba(255,255,255,1)) drop-shadow(0 0 10px rgba(124,104,238,.7));
+    animation:ringSpin 2.6s linear infinite, ringGlow 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes ringSpin{to{--spin:360deg}}
+  @keyframes ringGlow{from{opacity:.75}to{opacity:1}}
   /* 選ぶ前は白いアイコン（ロゴだけその SNS の色）。選ぶと本物の背景の色になる（12/13 まなさん） */
   .sn[aria-pressed="false"] .ic{background:rgba(255,255,255,.92);color:var(--c);border-color:#fff;
     box-shadow:inset 0 2px 4px rgba(255,255,255,.6), 0 10px 16px -12px rgba(70,60,90,.35)}
@@ -132,7 +144,7 @@
   .sn .ok{position:absolute;right:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--purple);color:#fff;
     display:grid;place-items:center;font-size:12px;font-weight:900;border:2px solid #fff;box-shadow:0 4px 10px rgba(124,104,238,.5);
     transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
-  .sn[aria-pressed="true"] .ok{transform:scale(1)}
+  .sn .ok{display:none}
   /* 写真を入れたら、アイコンがバラバラに、ゆっくりふわっと上がってくる
      （1つずつ、出る順番・高さ・かたむき・速さを変えている） */
   .sn{
