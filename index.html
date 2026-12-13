@@ -499,7 +499,7 @@ const SNS = [
 // config.js に GAS の URL があれば本番、なければ見本（いままでの動き）
 const CFG = window.APP_CONFIG || {};
 const LIVE = !!CFG.GAS_URL;
-const LIVE_SNS = ['ig'];            // いま本当に投稿できる SNS
+const LIVE_SNS = ['ig','sb'];       // いま本当に投稿できる SNS（サロンボードは Muse が投稿する）
 
 const store = { get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }, set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }, del(k){ try{ localStorage.removeItem(k) }catch(e){} } };
 const $ = s => document.querySelector(s);
@@ -652,7 +652,7 @@ snsBox.addEventListener('click', e=>{
   const b = e.target.closest('.sn'); if(!b) return;
   const id = b.dataset.id;
   if(!snsOn(id)){
-    toast(LIVE_SNS.includes(id) ? '右上の三本線から、つないでください' : 'この SNS は準備中です');
+    toast(id==='sb' ? 'サロンボードは、担当がつなぐまでお待ちください' : LIVE_SNS.includes(id) ? '右上の三本線から、つないでください' : 'この SNS は準備中です');
     return;
   }
   picked.has(id) ? picked.delete(id) : picked.add(id);
@@ -957,7 +957,7 @@ async function toInstagramJpeg(file){
 $('#go').addEventListener('click', async ()=>{
   if(!LIVE){ toast('見本の画面なので、まだ予約はされません'); return; }
   const go = $('#go'); go.disabled = true; go.textContent = '予約しています…';
-  const chosen = targets().filter(t=>LIVE_SNS.includes(t.s.id) && fmtOf(t.key)==='フィード' && cardMedia[t.key] && !cardMedia[t.key].video);
+  const chosen = targets().filter(t=>LIVE_SNS.includes(t.s.id) && (t.s.id!=='ig' || fmtOf(t.key)==='フィード') && cardMedia[t.key] && !cardMedia[t.key].video);
   try{
     // 同じ写真は1回だけ送る
     const files = [...new Set(chosen.map(t => cardMedia[t.key].file))];
@@ -965,7 +965,9 @@ $('#go').addEventListener('click', async ()=>{
     for(const f of files) images.push(await toInstagramJpeg(f));
     const out = await api('schedule', { images, sync, targets: chosen.map(t=>{
       const at = atOf(t.key);
-      return { sns:t.s.id, who:t.who, caption: captionOf(t.key), img: files.indexOf(cardMedia[t.key].file), at: at ? at.toISOString() : undefined };
+      // サロンボードは欄ごと（タイトル・本文・カテゴリー）に渡す。Muse がそのまま入れる
+      const v = vals(t.key), caption = t.s.id==='sb' ? JSON.stringify({ title: v.title||'', body: v.body||'', cat: v.cat||'' }) : captionOf(t.key);
+      return { sns:t.s.id, who:t.who, caption, img: files.indexOf(cardMedia[t.key].file), at: at ? at.toISOString() : undefined };
     }) });
     ME = out;
     chosen.forEach(t=>{ URL.revokeObjectURL(cardMedia[t.key].url); delete cardMedia[t.key]; delete cardAt[t.key]; delete captions[t.key]; });
@@ -1065,10 +1067,9 @@ function groups(){
       hint('公開範囲は、投稿のたびに選びます（TikTok の決まり）')},
     {icon:sn('pin'), body: connectBtn(sn('pin')) + (LIVE?soon:'') + fText('pinBoard','ピンを入れるボード','ヘアスタイル') + fText('pinLink','ピンのリンク先','予約ページのURLと同じ','url')},
     {icon:sn('sb'), body:
-      (LIVE ? hint('サロンボードは、いまの仕組み（Muse）で投稿しています。ここでの登録は準備中です') : '') +
-      fText('sbId','ログインID','') +
-      `<div class="f"><label for="sbPw">パスワード</label><input id="sbPw" type="password" autocomplete="new-password"></div>` +
-      hint('パスワードは安全な保管庫にだけ入れて、この端末や画面には残しません') +
+      // サロンボードは公式の窓口がないので、Muse が投稿する。ID・パスワードは Muse の側にだけ置き、この画面では預からない
+      ((LIVE && ME && ME.connected['sb:shop']) ? hint('つながっています。予約した時間に Muse が投稿します')
+        : hint('サロンボードは Muse が投稿します。つなぐのは担当が行います（ID・パスワードはこの画面では預かりません）')) +
       fText('sbStaff','ブログの投稿者（スタイリスト名）','みさき') +
       fSelect('sbCat','いつものカテゴリー',['おすすめスタイル','ヘアアレンジ','ヘアケア','キャンペーン','お知らせ','美容情報'],'おすすめスタイル') +
       fArea('sbFoot','末尾に入れる定型文','例：Hair Salon Lumière 恵比寿店／恵比寿駅 徒歩3分')},
