@@ -514,8 +514,8 @@
 
     <section class="panel">
       <form class="join" id="join" hidden>
-        <div class="f"><label for="joinCode">お店の番号</label><input id="joinCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6けた"></div>
-        <div class="f"><label for="joinStaff">お名前</label><input id="joinStaff" type="text" maxlength="20" placeholder="例：みさき"></div>
+        <div class="f"><label for="joinCode">お店の番号<small class="ex">※6けた</small></label><input id="joinCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+        <div class="f"><label for="joinStaff">お名前<small class="ex">※例：みさき</small></label><input id="joinStaff" type="text" maxlength="20"></div>
         <button class="save" type="submit">この端末を登録</button>
       </form>
       <input id="file" type="file" hidden aria-label="写真を選ぶ">
@@ -1388,12 +1388,14 @@ const LIST_ICON = {id:'list', name:'予約と投稿', c:'#C77EB5', g:'linear-gra
   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>'};
 const sn = id => SNS.find(s=>s.id===id);
 
+/** 例は欄の中に薄く出さず、ラベルの横に小さい字で（欄の中の例は決められないので・12/13 まなさん）。「※」で始まるものは、そのまま説明として出す */
+const exLabel = (label, ph) => ph ? `${label}<small class="ex">${ph.startsWith('※') ? ph : '※例：' + ph.replace(/^例：/, '')}</small>` : label;
 const fText = (id,label,ph='',type='text',val='') =>
-  `<div class="f"><label for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" placeholder="${ph}" value="${esc(val)}"></div>`;
+  `<div class="f"><label for="${id}">${exLabel(label, ph)}</label><input id="${id}" name="${id}" type="${type}" value="${esc(val)}"></div>`;
 const fAt = (id,label,ph) =>
-  `<div class="f"><label for="${id}">${label}</label><div class="at"><input id="${id}" name="${id}" type="text" placeholder="${ph}"></div></div>`;
+  `<div class="f"><label for="${id}">${exLabel(label, ph)}</label><div class="at"><input id="${id}" name="${id}" type="text"></div></div>`;
 const fArea = (id,label,ph) =>
-  `<div class="f"><label for="${id}">${label}</label><textarea id="${id}" name="${id}" placeholder="${ph}"></textarea></div>`;
+  `<div class="f"><label for="${id}">${exLabel(label, ph)}</label><textarea id="${id}" name="${id}"></textarea></div>`;
 const fSelect = (id,label,opts,sel) =>
   `<div class="f"><label for="${id}">${label}</label><select id="${id}" name="${id}">${opts.map(o=>`<option${o===sel?' selected':''}>${o}</option>`).join('')}</select></div>`;
 const fChips = (id,label,opts,on,multi=true) =>
@@ -1447,7 +1449,7 @@ function groups(){
   return [
     {icon:STORE_ICON, open:true, body:
       // 店名は、はじめは空（例はラベルの横だけ。欄の中に薄く出しても決められないので出さない）。サロンボードがつながると、サロンボードの店名を読み取って入れる（12/13 まなさん）
-      fText('shopName',`店名<small class="ex">※例：${SHOP_EX}</small>`, '','text', st.shopName || '') +
+      fText('shopName','店名', SHOP_EX,'text', st.shopName || '') +
       (st.shopName && st.shopNameFrom === 'sb' ? hint('サロンボードから読み取りました') : '') +
       fText('bookUrl','予約ページのURL','https://beauty.hotpepper.jp/…','url', st.bookUrl||'') +
       fArea('always','いつも入れる言葉','例：ご予約はプロフィールのリンクから') +
@@ -1466,13 +1468,13 @@ function groups(){
     {icon:sn('x'), body: connectBtn(sn('x')) + (LIVE?soon:'') + fText('xTags','いつものハッシュタグ（1〜2個）','#恵比寿美容室')},
     {icon:sn('tt'), body: connectBtn(sn('tt')) + (LIVE?soon:'') +
       hint('公開範囲は、投稿のたびに選びます（TikTok の決まり）')},
-    {icon:sn('pin'), body: connectBtn(sn('pin')) + (LIVE?soon:'') + fText('pinBoard','ピンを入れるボード','ヘアスタイル') + fText('pinLink','ピンのリンク先','予約ページのURLと同じ','url')},
+    {icon:sn('pin'), body: connectBtn(sn('pin')) + (LIVE?soon:'') + fText('pinBoard','ピンを入れるボード','ヘアスタイル') + fText('pinLink','ピンのリンク先','※空なら予約ページのURL','url')},
     {icon:sn('sb'), body:
       // サロンボードは公式の窓口がないので、Muse が投稿する。ID・パスワードは Muse の側にだけ置き、この画面では預からない
       ((LIVE && ME && ME.connected['sb:shop']) ? hint('つながっています。予約した時間に Muse が投稿します')
         : hint('サロンボードは Muse が投稿します。つなぐのは担当が行います（ID・パスワードはこの画面では預かりません）')) +
       fSelect('sbCat','いつものカテゴリ',SB_CATS, SB_CATS.includes(st.sbCat) ? st.sbCat : 'おすすめスタイル') +
-      fArea('sbFoot','末尾に入れる定型文','例：Hair Salon Lumière 恵比寿店／恵比寿駅 徒歩3分')},
+      fArea('sbFoot','末尾に入れる定型文','恵比寿駅 徒歩3分')},
   ];
 }
 
