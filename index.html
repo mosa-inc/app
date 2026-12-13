@@ -131,22 +131,22 @@
   .sn .ic{z-index:1}
   .sn[aria-pressed="true"] .ic::after{
     content:'';position:absolute;inset:-7px;border-radius:27px;padding:4px;pointer-events:none;
-    background:conic-gradient(from 210deg, #FFC2D6, #F9BFF0, #D4BEFF, #B7C8FF, #AEE3F5, #BFF0DC, #FFE6B8, #FFC9C2, #FFC2D6);
-    background:conic-gradient(from 210deg in oklch, #FFC2D6, #F9BFF0, #D4BEFF, #B7C8FF, #AEE3F5, #BFF0DC, #FFE6B8, #FFC9C2, #FFC2D6);
+    background:conic-gradient(from 210deg, #FF6FA5, #EE6FDC, #A07CFF, #6E95FF, #45C6EC, #4FD6A6, #FFC250, #FF8C7A, #FF6FA5);
+    background:conic-gradient(from 210deg in oklch, #FF6FA5, #EE6FDC, #A07CFF, #6E95FF, #45C6EC, #4FD6A6, #FFC250, #FF8C7A, #FF6FA5);
     -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
     mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    box-shadow:inset 0 0 0 1px rgba(255,255,255,.7);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);
     animation:ringGlow 1.1s ease-in-out infinite alternate;
   }
   .sn[aria-pressed="true"]::before{
     content:'';position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-45px 0 0 -42px;border-radius:34px;pointer-events:none;z-index:0;
-    background:conic-gradient(from 210deg, #FFB3CC, #F5B0EE, #C8AEFF, #A9BEFF, #9EDCF2, #B2EDD3, #FFDDA6, #FFBDB5, #FFB3CC);
-    background:conic-gradient(from 210deg in oklch, #FFB3CC, #F5B0EE, #C8AEFF, #A9BEFF, #9EDCF2, #B2EDD3, #FFDDA6, #FFBDB5, #FFB3CC);
+    background:conic-gradient(from 210deg, #FF80B0, #F07FE0, #A98BFF, #7FA2FF, #5ACFEF, #62DDB2, #FFCA66, #FF9A8A, #FF80B0);
+    background:conic-gradient(from 210deg in oklch, #FF80B0, #F07FE0, #A98BFF, #7FA2FF, #5ACFEF, #62DDB2, #FFCA66, #FF9A8A, #FF80B0);
     filter:blur(12px);
     animation:haloGlow 1.1s ease-in-out infinite alternate;
   }
-  @keyframes ringGlow{from{opacity:.65;filter:brightness(1) saturate(1)}to{opacity:1;filter:brightness(1.12) saturate(1.35)}}
-  @keyframes haloGlow{from{opacity:.35;transform:scale(.94)}to{opacity:.95;transform:scale(1.06)}}
+  @keyframes ringGlow{from{opacity:.7;filter:brightness(1) saturate(1)}to{opacity:1;filter:brightness(1.1) saturate(1.25)}}
+  @keyframes haloGlow{from{opacity:.4;transform:scale(.94)}to{opacity:1;transform:scale(1.07)}}
   /* 選ぶ前は白いアイコン（ロゴだけその SNS の色）。選ぶと本物の背景の色になる（12/13 まなさん） */
   .sn[aria-pressed="false"] .ic{background:rgba(255,255,255,.92);color:var(--c);border-color:#fff;
     box-shadow:inset 0 2px 4px rgba(255,255,255,.6), 0 10px 16px -12px rgba(70,60,90,.35)}
