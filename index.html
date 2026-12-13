@@ -1604,8 +1604,9 @@ function pickCal(key){
   calKey = key;
   const [t, v] = key.split(':');
   const list = t === 'w' ? (plan.week[v] || []) : (plan.dates[v] || plan.week[new Date(v+'T12:00:00').getDay()] || []);
+  // まだ決めていない日は、前に決めた時間をそのまま入れておく（12/13 まなさん：同じ時間を何度も入れない）
   $('#cDayT').textContent = t === 'w' ? `毎週 ${WD[v]}曜` : mdLabel(v);
-  $('#cTimes').innerHTML = timeRows(list.length ? list : ['10:00'], 'cal');
+  $('#cTimes').innerHTML = timeRows(list.length ? list : (plan.last && plan.last.length ? plan.last : ['10:00']), 'cal');
   $('#cDay').hidden = false;
   drawCal();
   $('#cDay').scrollIntoView({block:'nearest', behavior:'smooth'});
@@ -1621,7 +1622,7 @@ cal.addEventListener('click', e=>{
   if((ok || stop) && calKey){
     const [t, v] = calKey.split(':'), bag = t === 'w' ? plan.week : plan.dates;
     const list = ok ? readTimes($('#cTimes')) : [];
-    if(list.length) bag[v] = list; else delete bag[v];
+    if(list.length){ bag[v] = list; plan.last = list; } else delete bag[v];
     calKey = null; $('#cDay').hidden = true; drawCal();
   }
 });
