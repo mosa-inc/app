@@ -393,6 +393,38 @@
   .bx li{list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 2px;
     border-bottom:1px solid rgba(140,129,137,.16)}
   .bx li:last-child{border-bottom:0}
+  .bx li[data-open]{cursor:pointer;border-radius:16px;transition:background .2s}
+  .bx li[data-open]:active{background:rgba(124,104,238,.07)}
+  /* 予定の中身（タップでふわっと出る） */
+  .pv{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;align-items:end;justify-items:center}
+  .pv.on{pointer-events:auto}
+  .pv .pvback{position:absolute;inset:0;background:rgba(60,50,80,.22);opacity:0;transition:opacity .35s}
+  .pv.on .pvback{opacity:1}
+  .pvcard{position:relative;width:calc(100% - 24px);max-width:460px;max-height:calc(100dvh - 40px);overflow:auto;margin-bottom:max(12px,env(safe-area-inset-bottom));
+    padding:16px;border-radius:32px;display:grid;gap:12px;background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(244,237,239,.9));border:1.5px solid rgba(255,255,255,.9);
+    -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 40px 70px -20px rgba(60,50,80,.5);
+    opacity:0;transform:translateY(40px) scale(.96);filter:blur(6px);transition:transform .55s cubic-bezier(.16,1,.3,1),opacity .4s,filter .4s}
+  .pv.on .pvcard{opacity:1;transform:none;filter:none}
+  .pvhd{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:10px;align-items:center}
+  .pvhd .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--g);color:#fff;overflow:hidden}
+  .pvhd .ic svg{width:22px;height:22px}.pvhd .ic img{width:100%;height:100%}
+  .pvhd b{display:block;font-size:15px;color:var(--ink)}
+  .pvhd small{display:block;font-size:12.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pvhd .close{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--edge);background:#fff;color:var(--ink-soft);font-size:20px;cursor:pointer}
+  .pvimgs{display:flex;gap:8px;overflow-x:auto;border-radius:22px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .pvimgs::-webkit-scrollbar{display:none}
+  .pvimgs img{flex:none;width:100%;max-height:52dvh;object-fit:contain;border-radius:22px;background:rgba(140,129,137,.1)}
+  .pvimgs.many img{width:86%}
+  .pvreel{height:140px;border-radius:22px;display:grid;place-items:center;background:rgba(140,129,137,.1);color:var(--ink-soft);font-size:14px;font-weight:700}
+  .pvtitle{margin:0;font-size:17px;font-weight:700;color:var(--ink)}
+  .pvmeta{display:flex;flex-wrap:wrap;gap:6px}
+  .pvmeta span{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(124,104,238,.1);color:var(--purple)}
+  .pvtext{margin:0;white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.75;color:var(--ink);padding:14px 16px;border-radius:20px;background:#fff;border:1px solid var(--edge)}
+  .pvbtns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+  .pvbtns:empty{display:none}
+  .pvbtns > *{height:50px;border-radius:999px;display:grid;place-items:center;font:inherit;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer}
+  .pvbtns .cxl{color:#E0475B;background:#fff;border:1.5px solid rgba(224,71,91,.35)}
+  .pvbtns .go{color:#fff;border:1.5px solid rgba(255,255,255,.7);background:var(--fresh)}
   .bx .th{grid-row:span 2;width:56px;height:56px;border-radius:14px;overflow:hidden;position:relative;background:var(--g);display:grid;place-items:center;color:#fff}
   .bx .th img{width:100%;height:100%;object-fit:cover}
   .bx .th .mini{position:absolute;right:2px;bottom:2px;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:var(--g);border:1.5px solid #fff;overflow:hidden}
@@ -584,6 +616,9 @@
       <ul class="bx" id="boxList"></ul>
     </div>
   </aside>
+
+  <!-- 保存ボックスの予定の中身（タップで出る） -->
+  <div class="pv" id="pv" aria-hidden="true"><div class="pvback" data-pvclose></div><div class="pvcard" role="dialog" aria-label="投稿の中身" id="pvCard"></div></div>
 
   <aside class="sheet" id="settings" aria-label="初期設定" aria-hidden="true">
     <div class="inner">
@@ -1359,7 +1394,8 @@ async function saveCard(key, btn){
   if(!LIVE){
     const v = vals(key), m = cardMedia[key], label = at ? atLabel(at) : '明日 10:00';
     demoSaved.unshift({ postId: 'D' + Date.now(), status: '予約', label, sns: t.s.id, who: t.who, username: '',
-      text: (v.title || v.body || '').split('\n')[0], img: m && !m.video ? URL.createObjectURL(m.file) : '', kind: m && m.video ? 'REELS' : 'IMAGE' });
+      text: (v.title || v.body || '').split('\n')[0], img: m && !m.video ? URL.createObjectURL(m.file) : '', kind: m && m.video ? 'REELS' : 'IMAGE',
+      full: t.s.id === 'sb' ? (v.body || '') : captionOf(key), title: t.s.id === 'sb' ? (v.title || '') : '', cat: t.s.id === 'sb' ? (v.cat || '') : '' });
     clear(); if(btn) toast(`保存しました。${label} に投稿します`); render(); return;
   }
   btn.dataset.busy = '1'; btn.disabled = true; btn.textContent = '保存しています…';
@@ -1428,7 +1464,7 @@ function drawBox(){
   $('#boxList').innerHTML = ps.length ? ps.map(p => {
     const s = sn(p.sns) || {}, cls = p.status==='投稿済み' ? 'done' : p.status==='要確認' ? 'check' : '';
     const thumb = p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : (s.svg || '');
-    return `<li><span class="th" style="--g:${s.g||'var(--pill)'}">${thumb}${p.img ? `<span class="mini">${s.svg||''}</span>` : ''}</span>
+    return `<li data-open="${esc(p.postId)}"><span class="th" style="--g:${s.g||'var(--pill)'}">${thumb}${p.img ? `<span class="mini">${s.svg||''}</span>` : ''}</span>
       <span class="t1">${esc(p.text || s.name || '')}</span>
       <span class="st ${cls}">${esc(STATUS_JA[p.status] || p.status)}</span>
       <span class="t2">${esc(p.label)}${p.username ? `　@${esc(p.username)}` : ''}${p.kind==='REELS' ? '　リール' : ''}${p.error ? `<span class="err">　${esc(p.error)}</span>` : ''}</span>
@@ -1449,13 +1485,40 @@ boxBtn.addEventListener('click', async () => {
 });
 $('#boxClose').addEventListener('click', () => openBox(false));
 document.addEventListener('keydown', e => { if(e.key==='Escape' && box.classList.contains('open')) openBox(false); });
-box.addEventListener('click', async e => {
-  const tb = e.target.closest('[data-btab]'); if(tb){ boxTab = tb.dataset.btab; drawBox(); return; }
-  const cx = e.target.closest('[data-cancel]'); if(!cx) return;
+// 予定をタップすると、中身（写真・文・日時）が見える（12/14 まなさん）
+const pv = $('#pv');
+function openPost(id){
+  const p = savedList().find(x => x.postId === id); if(!p) return;
+  const s = sn(p.sns) || {}, imgs = [p.big || p.img, ...(p.more || [])].filter(Boolean);
+  const who = p.sns === 'sb' ? (p.author ? `投稿者：${p.author}` : '') : (p.username ? '@' + p.username : (p.who === 'shop' ? 'お店のアカウント' : '自分のアカウント'));
+  const text = p.full || p.text || '';
+  $('#pvCard').innerHTML = `<div class="pvhd"><span class="ic" style="--g:${s.g||'var(--pill)'}">${s.svg||''}</span>
+      <span><b>${esc(p.label)}　${esc(STATUS_JA[p.status] || p.status)}</b><small>${esc(s.name || '')}${who ? '　' + esc(who) : ''}</small></span>
+      <button type="button" class="close" data-pvclose aria-label="とじる">×</button></div>
+    ${p.kind === 'REELS' ? '<div class="pvreel">リール（動画）</div>' : imgs.length ? `<div class="pvimgs${imgs.length > 1 ? ' many' : ''}">${imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>` : ''}
+    ${p.title ? `<p class="pvtitle">${esc(p.title)}</p>` : ''}
+    ${p.cat ? `<div class="pvmeta"><span>${esc(p.cat)}</span></div>` : ''}
+    ${text ? `<p class="pvtext">${esc(text)}</p>` : ''}
+    ${p.error ? `<p class="terr">${esc(p.error)}</p>` : ''}
+    <div class="pvbtns">${p.status === '予約' ? `<button type="button" class="cxl" data-cancel="${esc(p.postId)}">取り消す</button>` : ''}${p.permalink ? `<a class="go" href="${esc(p.permalink)}" target="_blank" rel="noopener">投稿を見る</a>` : ''}</div>`;
+  pv.classList.add('on'); pv.setAttribute('aria-hidden', 'false');
+}
+function closePost(){ pv.classList.remove('on'); pv.setAttribute('aria-hidden', 'true'); }
+document.addEventListener('keydown', e => { if(e.key==='Escape' && pv.classList.contains('on')){ e.stopImmediatePropagation(); closePost(); } }, true);
+async function cancelPost(cx){
   if(cx.dataset.confirm !== 'yes'){ cx.dataset.confirm='yes'; cx.textContent = 'もう一度で取り消し'; return; }
-  if(!LIVE){ demoSaved = demoSaved.filter(p => p.postId !== cx.dataset.cancel); toast('取り消しました'); drawBox(); paintBadge(); return; }
-  try{ ME = await api('cancel', { postId: cx.dataset.cancel }); toast('取り消しました'); drawBox(); paintBadge(); }
+  if(!LIVE){ demoSaved = demoSaved.filter(p => p.postId !== cx.dataset.cancel); toast('取り消しました'); closePost(); drawBox(); paintBadge(); return; }
+  try{ ME = await api('cancel', { postId: cx.dataset.cancel }); toast('取り消しました'); closePost(); drawBox(); paintBadge(); }
   catch(err){ toast(err.message); }
+}
+pv.addEventListener('click', e => {
+  if(e.target.closest('[data-pvclose]')) return closePost();
+  const cx = e.target.closest('[data-cancel]'); if(cx) cancelPost(cx);
+});
+box.addEventListener('click', e => {
+  const tb = e.target.closest('[data-btab]'); if(tb){ boxTab = tb.dataset.btab; drawBox(); return; }
+  const cx = e.target.closest('[data-cancel]'); if(cx) return cancelPost(cx);
+  const li = e.target.closest('[data-open]'); if(li && !e.target.closest('a')) openPost(li.dataset.open);
 });
 
 // ---------- 初期設定 ----------
