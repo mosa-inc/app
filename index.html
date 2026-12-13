@@ -356,6 +356,7 @@
   .more .add{width:64px;height:64px;border-radius:16px;flex:none;display:grid;place-items:center;cursor:pointer;border:1.5px dashed rgba(124,104,238,.35);background:rgba(255,255,255,.5);color:#7C68EE}
   .more .add svg{width:24px;height:24px}
   .more .n{font-size:11.5px;color:#A59FA5;font-variant-numeric:tabular-nums}
+  .f label .ex{margin-left:8px;font-size:11px;font-weight:400;color:#A59FA5;letter-spacing:0}
   .hint2{margin:6px 2px 0;font-size:12px;line-height:1.6;color:#8C8189}
   .hint2[hidden]{display:none}
   .mwarn{margin:-4px 2px 10px;font-size:12.5px;font-weight:700;color:#E0475B}
@@ -506,7 +507,7 @@
 
   <main class="wrap" id="app">
     <header class="me">
-      <div class="names"><span id="shopName">Hair Salon Lumière 恵比寿店</span><span id="staffName">みさき</span></div>
+      <div class="names"><span id="shopName">Agu hair gina 大宮東口店</span><span id="staffName">みさき</span></div>
       <button class="menu hbtn" type="button" id="boxBtn" aria-label="保存ボックスをひらく" aria-expanded="false" aria-controls="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5l2.2-7.1A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.4L20 13.5"/><path d="M4 13.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4.5h-4.5a3.5 3.5 0 0 1-7 0z"/></svg><span class="badge" id="boxBadge" hidden></span></button>
       <button class="menu" type="button" id="menuBtn" aria-label="初期設定をひらく" aria-expanded="false" aria-controls="settings"><i></i><i></i><i></i></button>
     </header>
@@ -650,7 +651,8 @@ function mediaRule(key){
   if(id==='tt') return {kind:'any', vertical:1, maxSec:180};
   return {kind:'any', optional:1};               // X・Threads・Facebook は文だけでも投稿できる
 }
-const DEMO_SHOP = 'Hair Salon Lumière 恵比寿店';
+const DEMO_SHOP = 'Agu hair gina 大宮東口店';
+const SHOP_EX = 'Agu hair gina 大宮東口店【アグ ヘアー ジーナ】';   // 初期設定の店名の例
 /** サロンボードのブログのカテゴリ（本物の画面と同じ11こ） */
 const SB_CATS = ['こだわりの仕事道具','おすすめスタイル','サロンのNEWS','おすすめメニュー','仕事の出来事','プライベート','マイペット','お気に入りアイテム','趣味・マイブーム','ビューティー','その他'];
 const SB_MAX_IMG = 4;
@@ -667,7 +669,7 @@ function sbWhoOpts(){
   return list.length && !list.some(n => sameName(n, staff)) ? ['shop'] : ['me','shop'];
 }
 /** 投稿者のボタンの名前：自分＝このスマホの人の名前／お店＝店名 */
-const sbWhoName = w => w === 'shop' ? ((ME && ME.shop) || (LIVE ? 'お店' : DEMO_SHOP)) : ((ME && ME.staff) || (LIVE ? '自分' : 'みさき'));
+const sbWhoName = w => w === 'shop' ? ((ME && ME.settings && ME.settings.shopName) || (ME && ME.sbInfo && ME.sbInfo.shopName) || (ME && ME.shop) || (LIVE ? 'お店' : DEMO_SHOP)) : ((ME && ME.staff) || (LIVE ? '自分' : 'みさき'));
 /** サロンボードの時間の決まり：15分ごと・3:15〜8:00 は選べない */
 function sbTimeBad(at){
   if(!at) return '';
@@ -1444,7 +1446,9 @@ function groups(){
   const st = (ME && ME.settings) || {};
   return [
     {icon:STORE_ICON, open:true, body:
-      fText('shopName','店名','','text', st.shopName || (ME && ME.shop) || 'Hair Salon Lumière 恵比寿店') +
+      // 店名は、はじめは空（例だけ見せる）。サロンボードがつながると、サロンボードの店名を読み取って入れる（12/13 まなさん）
+      fText('shopName',`店名<small class="ex">※例：${SHOP_EX}</small>`, SHOP_EX,'text', st.shopName || '') +
+      (st.shopName && st.shopNameFrom === 'sb' ? hint('サロンボードから読み取りました') : '') +
       fText('bookUrl','予約ページのURL','https://beauty.hotpepper.jp/…','url', st.bookUrl||'') +
       fArea('always','いつも入れる言葉','例：ご予約はプロフィールのリンクから') +
       fText('never','使わない言葉','例：激安、絶対','text', st.never||'')},
