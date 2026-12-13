@@ -125,18 +125,16 @@
     transform:translateY(-3px);
     box-shadow:inset 0 3px 5px rgba(255,255,255,.45), 0 18px 26px -8px var(--c);
   }
-  /* 選んだしるし：チェックではなく、まわりの枠がキラキラ光ってまわる（12/13 まなさん） */
-  @property --spin{syntax:'<angle>';inherits:false;initial-value:0deg}
+  /* 選んだしるし：チェックではなく、まわりの枠が虹色でピカピカ光る（回さない・12/13 まなさん：回ると焦る） */
   .sn[aria-pressed="true"] .ic::after{
     content:'';position:absolute;inset:-7px;border-radius:27px;padding:4px;pointer-events:none;
-    background:conic-gradient(from var(--spin), #fff 0deg, #FF8FB1 45deg, #AE82EF 100deg, #7C68EE 150deg, #fff 185deg, #88AEF6 230deg, #7DCBCB 280deg, #FFD38A 325deg, #fff 360deg);
+    background:conic-gradient(from 20deg, #fff 0deg, #FF8FB1 45deg, #AE82EF 100deg, #7C68EE 150deg, #fff 185deg, #88AEF6 230deg, #7DCBCB 280deg, #FFD38A 325deg, #fff 360deg);
     -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
     mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     filter:drop-shadow(0 0 4px rgba(255,255,255,1)) drop-shadow(0 0 10px rgba(124,104,238,.7));
-    animation:ringSpin 2.6s linear infinite, ringGlow 1.6s ease-in-out infinite alternate;
+    animation:ringGlow 1.3s ease-in-out infinite alternate;
   }
-  @keyframes ringSpin{to{--spin:360deg}}
-  @keyframes ringGlow{from{opacity:.75}to{opacity:1}}
+  @keyframes ringGlow{from{opacity:.45;filter:drop-shadow(0 0 2px rgba(255,255,255,.8)) drop-shadow(0 0 4px rgba(124,104,238,.35))}to{opacity:1;filter:drop-shadow(0 0 5px rgba(255,255,255,1)) drop-shadow(0 0 12px rgba(124,104,238,.75))}}
   /* 選ぶ前は白いアイコン（ロゴだけその SNS の色）。選ぶと本物の背景の色になる（12/13 まなさん） */
   .sn[aria-pressed="false"] .ic{background:rgba(255,255,255,.92);color:var(--c);border-color:#fff;
     box-shadow:inset 0 2px 4px rgba(255,255,255,.6), 0 10px 16px -12px rgba(70,60,90,.35)}
