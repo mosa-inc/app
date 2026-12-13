@@ -349,9 +349,10 @@
   .drafting{padding:6px 2px 2px}
   .drafting small{display:block;font-size:12.5px;font-weight:700;color:var(--fresh-ink);margin-bottom:4px}
   /* 保存ボックス */
-  .bx{display:grid;gap:10px;margin:14px 0 0;padding:0}
-  .bx li{list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 12px;border-radius:18px;
-    background:rgba(255,255,255,.72);border:1px solid var(--edge);box-shadow:0 10px 18px -14px rgba(70,60,90,.45)}
+  .bx{display:grid;gap:0;margin:10px 0 0;padding:0}
+  .bx li{list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 2px;
+    border-bottom:1px solid rgba(140,129,137,.16)}
+  .bx li:last-child{border-bottom:0}
   .bx .th{grid-row:span 2;width:56px;height:56px;border-radius:14px;overflow:hidden;position:relative;background:var(--g);display:grid;place-items:center;color:#fff}
   .bx .th img{width:100%;height:100%;object-fit:cover}
   .bx .th .mini{position:absolute;right:2px;bottom:2px;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:var(--g);border:1.5px solid #fff;overflow:hidden}
@@ -1220,7 +1221,7 @@ function drawBox(){
       <span class="t2">${esc(p.label)}${p.username ? `　@${esc(p.username)}` : ''}${p.kind==='REELS' ? '　リール' : ''}${p.error ? `<span class="err">　${esc(p.error)}</span>` : ''}</span>
       ${p.permalink ? `<a class="act" href="${esc(p.permalink)}" target="_blank" rel="noopener">見る</a>`
         : p.status==='予約' ? `<button type="button" class="act" data-cancel="${esc(p.postId)}">取り消す</button>` : '<span></span>'}</li>`;
-  }).join('') : `<li class="bxempty" style="display:block;background:none;border:0;box-shadow:none">${boxTab === 'done' ? 'まだ投稿したものはありません' : '保存したものはありません。写真を入れて「保存」を押すと、ここに入ります'}</li>`;
+  }).join('') : `<li class="bxempty" style="display:block;border:0">${boxTab === 'done' ? 'まだ投稿したものはありません' : '保存したものはありません。写真を入れて「保存」を押すと、ここに入ります'}</li>`;
 }
 function openBox(on){
   if(on) drawBox();
