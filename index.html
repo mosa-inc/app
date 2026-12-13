@@ -295,6 +295,16 @@
   .connect.done{background:linear-gradient(180deg,#fff,var(--pill));color:var(--ink);border-color:var(--edge)}
 
   .chips{display:flex;flex-wrap:wrap;gap:8px}
+  /* いつも入れる言葉の候補（種類ごとの枠） */
+  .phr{display:grid;gap:10px;margin-top:-4px}
+  .phrhd{margin:0;font-size:13px;font-weight:700;color:var(--ink-soft)}
+  .phrhd small{margin-left:8px;font-size:11px;font-weight:400;color:#A59FA5}
+  .phrg{display:grid;gap:8px;padding:12px;border-radius:20px;background:rgba(255,255,255,.55);border:1.5px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 #fff,0 8px 18px -14px rgba(70,60,90,.5)}
+  .phrk{font-size:11.5px;font-weight:700;color:var(--purple);letter-spacing:.02em}
+  .phrc{display:flex;flex-wrap:wrap;gap:8px}
+  .phrc button{min-height:38px;padding:7px 14px;border-radius:14px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600;line-height:1.4;text-align:left;
+    color:var(--ink);background:#fff;border:1.5px solid var(--edge);transition:background .2s,color .2s,border-color .2s}
+  .phrc button[aria-pressed="true"]{color:#fff;border-color:rgba(255,255,255,.5);background:linear-gradient(180deg,var(--purple-hi),var(--purple));box-shadow:0 8px 14px -8px rgba(124,104,238,.8)}
   .chips button{height:40px;padding:0 16px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;color:var(--ink-soft);
     background:rgba(255,255,255,.75);border:1.5px solid var(--edge);box-shadow:0 8px 14px -10px rgba(70,60,90,.4)}
   .chips button[aria-pressed="true"]{color:#fff;border-color:rgba(255,255,255,.5);background:linear-gradient(180deg,var(--purple-hi),var(--purple));
@@ -937,7 +947,7 @@ function draftFor(key){
     lines.push((sy && sy.tone==='くだけた' ? '今日のスタイルはこちら' : '今日のスタイルをご紹介します') + (emo ? ' ' + emo : '。'));
     const footer = sy && sy.footer;
     // 「次にすること」は最後に1つだけ（SNS ごとに足す）。予約の案内は、ここでは入れない
-    if(st.always && !/予約/.test(st.always) && !(footer && footer.includes(st.always))) lines.push(st.always);
+    alwaysLines(st).filter(l => !(footer && footer.includes(l))).forEach(l => lines.push(l));
     if(footer && footer !== opener && !/予約/.test(footer)) lines.push(footer);
     const tags = [...new Set([...(who==='shop' ? (st.igTags||'').split(/\s+/) : []), ...((sy && sy.tags) || []),
       ...(who==='me' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : []),
@@ -945,9 +955,12 @@ function draftFor(key){
     return { body: clean(lines.join('\n'), sy), tags: tags.join(' ') };
   }
   lines.push('【新しいスタイルのご紹介】', 'イメージを変えたい方へ。', '', `${shop}です。`);
-  if(st.always && !/予約/.test(st.always)) lines.push(st.always);
+  alwaysLines(st).forEach(l => lines.push(l));
   return { body: clean(lines.join('\n'), null), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
 }
+
+// いつも入れる言葉（1行ずつ）。予約の案内は「次にすること」で SNS ごとに入れるので、ここでは外す
+function alwaysLines(st){ return String(st.always || '').split('\n').map(l => l.trim()).filter(l => l && !/予約/.test(l)); }
 
 /** 写真を入れたときに文を作る。いまは型どおり（すぐ）。AI をつないだら、ここで AI に頼む（数秒かかる見こみ） */
 async function makeDraft(key){
@@ -1543,6 +1556,33 @@ const fChips = (id,label,opts,on,multi=true) =>
 const fSwitch = (id,title,sub,on=false) =>
   `<div class="sw"><span class="t" id="${id}-lb">${title}<small>${sub}</small></span><button type="button" class="toggle" role="switch" id="${id}" data-name="${id}" aria-checked="${on}" aria-labelledby="${id}-lb"></button></div>`;
 const hint = t => `<p class="hint">${t}</p>`;
+// いつも入れる言葉の候補（12/14 まなさん）：つないだ SNS の今までの文から、くり返し使っている行を種類ごとに枠で出す。タップで入る／外れる
+const PHRASE_KINDS = ['予約の案内','お店の場所','営業時間','書き出し','結び','いつもの一言'];
+const DEMO_PHRASES = [{t:'ご予約はプロフィールのリンクから',k:'予約の案内'},{t:'DMからもご予約いただけます',k:'予約の案内'},
+  {t:'恵比寿駅 西口から徒歩3分',k:'お店の場所'},{t:'10:00〜20:00（火曜定休）',k:'営業時間'},
+  {t:'こんにちは！みさきです',k:'書き出し'},{t:'お気軽にご相談ください',k:'結び'},{t:'髪のお悩み、なんでも聞かせてください',k:'いつもの一言'}];
+function phraseList(){
+  if(!LIVE) return DEMO_PHRASES;
+  const seen = new Set(), out = [];
+  Object.keys((ME && ME.connected) || {}).forEach(k => ((styleOf(k) || {}).phrases || []).forEach(p => { if(!seen.has(p.t)){ seen.add(p.t); out.push(p); } }));
+  return out;
+}
+function phraseHtml(){
+  const list = phraseList();
+  if(!list.length) return hint('SNS をつなぐと、今までの投稿の文から、いつも入れている言葉を見つけて、ここに出します');
+  const on = new Set(String(((ME && ME.settings) || {}).always || '').split('\n').map(l => l.trim()));
+  return `<div class="phr"><p class="phrhd">今までの投稿から見つけた言葉<small>タップで入ります</small></p>${PHRASE_KINDS.map(k => {
+    const ps = list.filter(p => (PHRASE_KINDS.includes(p.k) ? p.k : 'いつもの一言') === k); if(!ps.length) return '';
+    return `<div class="phrg"><span class="phrk">${k}</span><div class="phrc">${ps.map(p => `<button type="button" data-phr="${esc(p.t)}" aria-pressed="${on.has(p.t)}">${esc(p.t)}</button>`).join('')}</div></div>`;
+  }).join('')}</div>`;
+}
+const areaLines = el => el.value.split('\n').map(l => l.trim()).filter(Boolean);
+function paintPhrases(){
+  const el = document.getElementById('always'); if(!el) return;
+  const on = new Set(areaLines(el));
+  document.querySelectorAll('[data-phr]').forEach(b => b.setAttribute('aria-pressed', on.has(b.dataset.phr)));
+}
+document.getElementById('setForm').addEventListener('input', e => { if(e.target.id === 'always') paintPhrases(); });   // 手で書きかえても色が合う
 const soon = `<p class="hint">この SNS は、Instagram のあとにつなぎます（準備中）</p>`;
 const connectBtn = (s, who='shop', label='') => {
   const c = LIVE && ME && ME.connected[s.id+':'+who];
@@ -1592,7 +1632,7 @@ function groups(){
       fText('shopName','店名', SHOP_EX,'text', st.shopName || '') +
       (st.shopName && st.shopNameFrom === 'sb' ? hint('サロンボードから読み取りました') : '') +
       fText('bookUrl','予約ページのURL','https://beauty.hotpepper.jp/…','url', st.bookUrl||'') +
-      fArea('always','いつも入れる言葉','例：ご予約はプロフィールのリンクから') +
+      fArea('always','いつも入れる言葉','※1行に1つ') + phraseHtml() +
       fText('never','使わない言葉','例：激安、絶対','text', st.never||'')},
     {icon:sn('ig'), body:
       igWho('shop','お店のアカウント') + igWho('me','自分のアカウント') +
@@ -1654,6 +1694,12 @@ document.addEventListener('keydown', e=>{
 });
 
 $('#setForm').addEventListener('click', async e=>{
+  const ph = e.target.closest('[data-phr]');
+  if(ph){
+    const el = document.getElementById('always'), ls = areaLines(el), t = ph.dataset.phr;
+    el.value = (ls.includes(t) ? ls.filter(l => l !== t) : [...ls, t]).join('\n');
+    paintPhrases(); return;
+  }
   const chip = e.target.closest('.chips button');
   if(chip){
     const box = chip.parentElement;
