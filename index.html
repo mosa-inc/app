@@ -127,14 +127,27 @@
   }
   /* 選んだしるし：チェックではなく、まわりの枠が虹色でピカピカ光る（回さない・12/13 まなさん：回ると焦る） */
   .sn[aria-pressed="true"] .ic::after{
-    content:'';position:absolute;inset:-7px;border-radius:27px;padding:4px;pointer-events:none;
+    content:'';position:absolute;inset:-8px;border-radius:28px;padding:5px;pointer-events:none;
     background:conic-gradient(from 20deg, #fff 0deg, #FF8FB1 45deg, #AE82EF 100deg, #7C68EE 150deg, #fff 185deg, #88AEF6 230deg, #7DCBCB 280deg, #FFD38A 325deg, #fff 360deg);
     -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
     mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     filter:drop-shadow(0 0 4px rgba(255,255,255,1)) drop-shadow(0 0 10px rgba(124,104,238,.7));
-    animation:ringGlow 1.3s ease-in-out infinite alternate;
+    animation:ringGlow .9s ease-in-out infinite alternate;
   }
-  @keyframes ringGlow{from{opacity:.45;filter:drop-shadow(0 0 2px rgba(255,255,255,.8)) drop-shadow(0 0 4px rgba(124,104,238,.35))}to{opacity:1;filter:drop-shadow(0 0 5px rgba(255,255,255,1)) drop-shadow(0 0 12px rgba(124,104,238,.75))}}
+  @keyframes ringGlow{from{opacity:.4;filter:brightness(1) drop-shadow(0 0 2px rgba(255,255,255,.8)) drop-shadow(0 0 4px rgba(124,104,238,.3))}
+    to{opacity:1;filter:brightness(1.25) drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px rgba(124,104,238,.9)) drop-shadow(0 0 24px rgba(255,143,177,.7))}}
+  /* まわりに小さな星がキラッと光る */
+  .sn[aria-pressed="true"] .ic::before{
+    content:'';position:absolute;inset:-16px;pointer-events:none;z-index:2;
+    background:
+      radial-gradient(circle at 8% 14%, #fff 0 2px, #C9A8FF 3.5px, rgba(174,130,239,.35) 5.5px, transparent 8px),
+      radial-gradient(circle at 92% 22%, #fff 0 1.8px, #FFB3C9 3px, rgba(255,143,177,.35) 5px, transparent 7px),
+      radial-gradient(circle at 88% 90%, #fff 0 2px, #A9D4FF 3.5px, rgba(136,174,246,.35) 5.5px, transparent 8px),
+      radial-gradient(circle at 14% 84%, #fff 0 1.6px, #C9A8FF 2.8px, rgba(174,130,239,.35) 4.5px, transparent 6.5px);
+    filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 8px rgba(174,130,239,.9));
+    animation:twinkle .9s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes twinkle{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
   /* 選ぶ前は白いアイコン（ロゴだけその SNS の色）。選ぶと本物の背景の色になる（12/13 まなさん） */
   .sn[aria-pressed="false"] .ic{background:rgba(255,255,255,.92);color:var(--c);border-color:#fff;
     box-shadow:inset 0 2px 4px rgba(255,255,255,.6), 0 10px 16px -12px rgba(70,60,90,.35)}
