@@ -474,6 +474,53 @@
   .tbtns button{height:54px;border-radius:999px;cursor:pointer;font:inherit;font-size:16px;font-weight:700}
   .tauto{color:var(--ink-soft);background:rgba(255,255,255,.8);border:1.5px solid var(--edge)}
   .tok{color:#fff;border:1.5px solid rgba(255,255,255,.7);background:var(--fresh);box-shadow:0 16px 22px -12px rgba(120,140,240,.85)}
+  /* 定期投稿（12/13 まなさん）：毎日設定＝時間を足していく／曜日設定＝ふわっと出る透明なカレンダー */
+  .pmode{margin-bottom:2px}
+  .f[hidden]{display:none}
+  .ptimes{display:grid;gap:8px}
+  .ptimes .tr{display:grid;grid-template-columns:1fr 44px;gap:8px;align-items:center}
+  .ptimes input[type=time]{width:100%;height:52px;padding:0 16px;border-radius:18px;font:inherit;font-size:19px;font-weight:700;text-align:center;color:var(--ink);
+    font-variant-numeric:tabular-nums;background:rgba(255,255,255,.82);border:1.5px solid var(--edge);box-shadow:inset 0 2px 6px rgba(160,140,170,.16);appearance:none;-webkit-appearance:none}
+  .ptimes .del{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--edge);background:rgba(255,255,255,.7);color:#A59FA5;font-size:20px;line-height:1;cursor:pointer}
+  .addt{height:48px;border-radius:999px;border:1.5px dashed rgba(124,104,238,.45);background:rgba(255,255,255,.5);color:var(--purple);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+  .psum{display:grid;gap:6px}
+  .psum li{list-style:none;display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.7);border:1px solid var(--edge);font-size:14px}
+  .psum li b{font-weight:700}.psum li span{color:var(--ink-soft);font-variant-numeric:tabular-nums}
+  .opencal{height:52px;border-radius:999px;cursor:pointer;font:inherit;font-size:15px;font-weight:700;color:#fff;border:1.5px solid rgba(255,255,255,.7);background:var(--fresh);box-shadow:0 16px 22px -12px rgba(120,140,240,.85)}
+  .cal{position:fixed;inset:0;z-index:45;pointer-events:none;display:grid;place-items:center;padding:16px}
+  .cal.on{pointer-events:auto}
+  .cback{position:absolute;inset:0;background:rgba(60,50,80,.12);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;transition:opacity .4s}
+  .cal.on .cback{opacity:1}
+  .ccard{position:relative;width:100%;max-width:420px;max-height:calc(100dvh - 32px);overflow:auto;padding:18px 16px 18px;border-radius:34px;display:grid;gap:12px;
+    background:linear-gradient(160deg,rgba(255,255,255,.42),rgba(255,255,255,.18));border:1.5px solid rgba(255,255,255,.75);
+    -webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 40px 80px -24px rgba(60,50,80,.45);
+    opacity:0;transform:translateY(24px) scale(.94);filter:blur(8px);transition:transform .6s cubic-bezier(.16,1,.3,1),opacity .45s,filter .45s}
+  .cal.on .ccard{opacity:1;transform:none;filter:none}
+  .chd{display:grid;grid-template-columns:44px 1fr 44px 44px;align-items:center;gap:4px}
+  .chd b{text-align:center;font-size:18px;font-weight:700;color:var(--ink)}
+  .chd button{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.8);background:rgba(255,255,255,.55);color:var(--ink-soft);font-size:20px;cursor:pointer}
+  .chd button:disabled{opacity:.3}
+  .cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cgrid .wd,.cgrid .d{position:relative;aspect-ratio:1;border-radius:16px;border:0;font:inherit;cursor:pointer;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+  .cgrid .wd{aspect-ratio:auto;height:34px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--ink-soft);background:rgba(255,255,255,.35)}
+  .cgrid .d{font-size:15px;font-weight:600;color:var(--ink);background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.7)}
+  .cgrid .d:disabled{background:transparent;border-color:transparent;color:#C9C2C8;cursor:default}
+  .cgrid .sun{color:#D9667A}.cgrid .sat{color:#5E7FD6}
+  .cgrid .d.today{box-shadow:inset 0 0 0 1.5px rgba(124,104,238,.5)}
+  .cgrid .d.sel{background:#fff;box-shadow:0 10px 18px -10px rgba(70,60,90,.55)}
+  /* 設定が終わった日は光る（アイコンと同じ虹色の枠＋やわらかい光） */
+  .cgrid .on{background:rgba(255,255,255,.88)}
+  .cgrid .on::after{content:'';position:absolute;inset:-2px;border-radius:inherit;padding:2.5px;pointer-events:none;
+    background:conic-gradient(from 210deg, #FF6FA5, #EE6FDC, #A07CFF, #6E95FF, #45C6EC, #4FD6A6, #FFC250, #FF8C7A, #FF6FA5);
+    background:conic-gradient(from 210deg in oklch, #FF6FA5, #EE6FDC, #A07CFF, #6E95FF, #45C6EC, #4FD6A6, #FFC250, #FF8C7A, #FF6FA5);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);animation:ringGlow 1.1s ease-in-out infinite alternate}
+  .cgrid .d.on{box-shadow:0 0 16px 2px rgba(190,140,255,.45)}
+  .cgrid .d i{position:absolute;bottom:4px;font-style:normal;font-size:9px;font-weight:700;color:var(--purple)}
+  .cday{display:grid;gap:10px;padding:14px;border-radius:26px;background:rgba(255,255,255,.6);border:1.5px solid rgba(255,255,255,.85)}
+  .cday[hidden]{display:none}
+  .cday p{margin:0;text-align:center;font-weight:700;font-size:16px;color:var(--ink)}
   .draft .hd{align-items:center;gap:8px}
   .draft .hd small{font-size:12px;color:#8C8189}
 
@@ -545,6 +592,20 @@
       <input id="tTime" class="ttime" type="time" step="300" aria-label="時間">
       <p class="terr" id="tErr" hidden></p>
       <div class="tbtns"><button type="button" class="tauto" id="tAuto">おまかせ</button><button type="button" class="tok" id="tOk">決める</button></div>
+    </div>
+  </div>
+
+  <!-- 定期投稿のカレンダー（ふわっと出る透明な板） -->
+  <div class="cal" id="cal" aria-hidden="true">
+    <div class="cback" data-cclose></div>
+    <div class="ccard" role="dialog" aria-label="定期投稿のカレンダー">
+      <div class="chd"><button type="button" data-m="-1" aria-label="前の月">‹</button><b id="cMonth"></b><button type="button" data-m="1" aria-label="次の月">›</button><button type="button" data-cclose aria-label="とじる">×</button></div>
+      <div class="cgrid" id="cGrid"></div>
+      <div class="cday" id="cDay" hidden>
+        <p id="cDayT"></p>
+        <div class="ptimes" id="cTimes"></div>
+        <div class="tbtns"><button type="button" class="tauto" id="cOff">やめる</button><button type="button" class="tok" id="cOk">決める</button></div>
+      </div>
     </div>
   </div>
 
@@ -1382,7 +1443,7 @@ box.addEventListener('click', async e => {
 // ---------- 初期設定 ----------
 const STORE_ICON = {id:'shop', name:'お店', c:'#7C68EE', g:'linear-gradient(135deg,#AE82EF,#7C68EE)',
   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-1.5-5h-13z"/><path d="M5 10v9h14v-9M10 19v-5h4v5"/></svg>'};
-const TIME_ICON = {id:'time', name:'投稿のしかた', c:'#5FB3B3', g:'linear-gradient(135deg,#A6DCDC,#5FB3B3)',
+const TIME_ICON = {id:'time', name:'定期投稿', c:'#5FB3B3', g:'linear-gradient(135deg,#A6DCDC,#5FB3B3)',
   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>'};
 const LIST_ICON = {id:'list', name:'予約と投稿', c:'#C77EB5', g:'linear-gradient(135deg,#FCC2BA,#C0A2D7)',
   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>'};
@@ -1454,11 +1515,7 @@ function groups(){
       fText('bookUrl','予約ページのURL','https://beauty.hotpepper.jp/…','url', st.bookUrl||'') +
       fArea('always','いつも入れる言葉','例：ご予約はプロフィールのリンクから') +
       fText('never','使わない言葉','例：激安、絶対','text', st.never||'')},
-    {icon:TIME_ICON, body:
-      `<div class="f"><span class="lb">投稿する時間</span><div class="row2"><input aria-label="はじまり" type="time" name="start" value="${esc(st.start||'10:00')}"><span>〜</span><input aria-label="おわり" type="time" name="end" value="${esc(st.end||'20:00')}"></div></div>` +
-      fSelect('gap','間隔',['20分','30分','40分','60分','90分','120分'], st.gap||'40分') +
-      fText('max','1日の上限（件）','','number', st.max||'20') +
-      fSwitch('auto','おまかせ','写真を入れたら予約まで自動で', st.auto==='true')},
+    {icon:TIME_ICON, body: planHtml()},
     {icon:sn('ig'), body:
       igWho('shop','お店のアカウント') + igWho('me','自分のアカウント') +
       hint('プロアカウント（ビジネスかクリエイター）でつないでください。個人のアカウントも無料で切りかえられます') +
@@ -1478,9 +1535,101 @@ function groups(){
   ];
 }
 
+// ---------- 定期投稿（12/13 まなさん） ----------
+// plan = { mode:'daily'|'cal', daily:['10:00',…], week:{'0'〜'6':[時間]}, dates:{'2026-12-20':[時間]} }
+// 「おまかせ」の時間は、この時間の中から受付係が空いているところを選ぶ
+let plan = null;
+const WD = ['日','月','火','水','木','金','土'];
+const sortT = a => [...new Set(a.filter(Boolean))].sort();
+function loadPlan(){
+  const st = (ME && ME.settings) || {};
+  let p = null; try{ p = st.plan ? JSON.parse(st.plan) : null; }catch(e){ p = null; }
+  plan = Object.assign({ mode:'daily', daily:['10:00','19:00'], week:{}, dates:{} }, p || {});
+}
+const timeRows = (list, box) => list.map(t=>`<div class="tr"><input type="time" step="300" value="${esc(t)}" aria-label="投稿する時間"><button type="button" class="del" data-delt aria-label="この時間をけす">×</button></div>`).join('') +
+  `<button type="button" class="addt" data-addt="${box}">＋ 時間を追加</button>`;
+const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const mdLabel = ymd => { const d = new Date(ymd+'T12:00:00'); return `${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`; };
+function planSum(){
+  const today = ymdOf(new Date());
+  const rows = [
+    ...Object.keys(plan.week).sort().map(k=>[`毎週 ${WD[k]}曜`, plan.week[k]]),
+    ...Object.keys(plan.dates).filter(k=>k>=today).sort().map(k=>[mdLabel(k), plan.dates[k]])];
+  return rows.length ? `<ul class="psum">${rows.map(([a,b])=>`<li><b>${a}</b><span>${b.join('・')}</span></li>`).join('')}</ul>` : '';
+}
+function planHtml(){
+  if(!plan) loadPlan();
+  const daily = plan.mode === 'daily';
+  return `<div class="seg pmode" role="group" aria-label="定期投稿"><button type="button" data-pm="daily" aria-pressed="${daily}">毎日設定</button><button type="button" data-pm="cal" aria-pressed="${!daily}">曜日設定</button></div>
+    <div class="f" id="pDaily"${daily?'':' hidden'}><span class="lb">投稿する時間</span><div class="ptimes" id="pTimes">${timeRows(plan.daily,'daily')}</div></div>
+    <div class="f" id="pCal"${daily?' hidden':''}>${planSum()}<button type="button" class="opencal" data-opencal>カレンダーをひらく</button></div>
+    <input type="hidden" name="plan">`;
+}
+const readTimes = box => sortT([...box.querySelectorAll('input[type=time]')].map(i=>i.value));
+function addTimeRow(btn){
+  const box = btn.parentElement, last = readTimes(box).pop();
+  let nx = '10:00';
+  if(last){ const [h,m] = last.split(':').map(Number); nx = `${String(Math.min(h+2,23)).padStart(2,'0')}:${String(m).padStart(2,'0')}`; }
+  btn.insertAdjacentHTML('beforebegin', `<div class="tr"><input type="time" step="300" value="${nx}" aria-label="投稿する時間"><button type="button" class="del" data-delt aria-label="この時間をけす">×</button></div>`);
+  btn.previousElementSibling.querySelector('input').focus({preventScroll:true});
+}
+
+// カレンダー
+const cal = $('#cal');
+let calMonth = null, calKey = null;   // calKey: 'd:2026-12-20' か 'w:6'
+function openCal(on){
+  if(on){ const n = new Date(); calMonth = new Date(n.getFullYear(), n.getMonth(), 1); calKey = null; drawCal(); }
+  cal.classList.toggle('on', on); cal.setAttribute('aria-hidden', !on);
+  if(!on){ const pc = $('#pCal'); if(pc) pc.innerHTML = planSum() + `<button type="button" class="opencal" data-opencal>カレンダーをひらく</button>`; }
+}
+function drawCal(){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const last = new Date(today.getTime() + 60*86400000);   // 60日先まで（予約できる範囲）
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  $('#cMonth').textContent = `${y}年${m+1}月`;
+  cal.querySelector('[data-m="-1"]').disabled = y === today.getFullYear() && m === today.getMonth();
+  cal.querySelector('[data-m="1"]').disabled = new Date(y, m+1, 1) > last;
+  const cls = i => i===0 ? ' sun' : i===6 ? ' sat' : '';
+  let h = WD.map((w,i)=>`<button type="button" class="wd${cls(i)}${plan.week[i]?' on':''}" data-w="${i}" aria-label="毎週${w}曜">${w}</button>`).join('');
+  const first = new Date(y, m, 1).getDay(), days = new Date(y, m+1, 0).getDate();
+  h += '<span></span>'.repeat(first);
+  for(let d=1; d<=days; d++){
+    const dt = new Date(y, m, d), k = ymdOf(dt), off = dt < today || dt > last;
+    const set = plan.dates[k] || plan.week[dt.getDay()];
+    h += `<button type="button" class="d${cls(dt.getDay())}${!off && set?' on':''}${dt.getTime()===today.getTime()?' today':''}${calKey==='d:'+k?' sel':''}" data-d="${k}"${off?' disabled':''}>${d}${!off && set?`<i>${set.length}</i>`:''}</button>`;
+  }
+  $('#cGrid').innerHTML = h;
+}
+function pickCal(key){
+  calKey = key;
+  const [t, v] = key.split(':');
+  const list = t === 'w' ? (plan.week[v] || []) : (plan.dates[v] || plan.week[new Date(v+'T12:00:00').getDay()] || []);
+  $('#cDayT').textContent = t === 'w' ? `毎週 ${WD[v]}曜` : mdLabel(v);
+  $('#cTimes').innerHTML = timeRows(list.length ? list : ['10:00'], 'cal');
+  $('#cDay').hidden = false;
+  drawCal();
+  $('#cDay').scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+cal.addEventListener('click', e=>{
+  if(e.target.closest('[data-cclose]')){ openCal(false); return; }
+  const mv = e.target.closest('[data-m]'); if(mv){ calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(mv.dataset.m), 1); drawCal(); return; }
+  const d = e.target.closest('[data-d]'); if(d){ pickCal('d:'+d.dataset.d); return; }
+  const w = e.target.closest('[data-w]'); if(w){ pickCal('w:'+w.dataset.w); return; }
+  const add = e.target.closest('[data-addt]'); if(add){ addTimeRow(add); return; }
+  const del = e.target.closest('[data-delt]'); if(del){ del.parentElement.remove(); return; }
+  const ok = e.target.closest('#cOk'), stop = e.target.closest('#cOff');
+  if((ok || stop) && calKey){
+    const [t, v] = calKey.split(':'), bag = t === 'w' ? plan.week : plan.dates;
+    const list = ok ? readTimes($('#cTimes')) : [];
+    if(list.length) bag[v] = list; else delete bag[v];
+    calKey = null; $('#cDay').hidden = true; drawCal();
+  }
+});
+
 function drawSettings(){
   const openIds = [...document.querySelectorAll('.group[open]')].map(d=>d.dataset.id);
   const st = (ME && ME.settings) || {};
+  loadPlan();
   $('#setForm').innerHTML = groups().map(g=>{
     const chip = g.chip !== undefined ? g.chip : (['shop','time','list'].includes(g.icon.id) ? '' : statusChip(g.icon.id));
     const isOpen = openIds.length ? openIds.includes(g.icon.id) : g.open;
@@ -1494,6 +1643,8 @@ function drawSettings(){
 
 function readSettings(){
   const f = $('#setForm'), out = {};
+  const pt = $('#pTimes'); if(plan && pt) plan.daily = readTimes(pt);
+  const ph = f.querySelector('input[name=plan]'); if(ph && plan) ph.value = JSON.stringify(plan);
   f.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{ out[el.name] = el.value; });
   f.querySelectorAll('.chips[data-name]').forEach(box=>{
     out[box.dataset.name] = [...box.querySelectorAll('button[aria-pressed="true"]')].map(b=>b.textContent).join(',');
@@ -1513,9 +1664,24 @@ function openSheet(on){
 }
 menuBtn.addEventListener('click', ()=>openSheet(true));
 $('#closeBtn').addEventListener('click', ()=>openSheet(false));
-document.addEventListener('keydown', e=>{ if(e.key==='Escape' && sheet.classList.contains('open')) openSheet(false); });
+document.addEventListener('keydown', e=>{
+  if(e.key !== 'Escape') return;
+  if(cal.classList.contains('on')){ openCal(false); return; }
+  if(sheet.classList.contains('open')) openSheet(false);
+});
 
 $('#setForm').addEventListener('click', async e=>{
+  const pm = e.target.closest('[data-pm]');
+  if(pm){
+    plan.mode = pm.dataset.pm;
+    pm.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b===pm));
+    $('#pDaily').hidden = plan.mode !== 'daily'; $('#pCal').hidden = plan.mode === 'daily';
+    if(plan.mode === 'cal') openCal(true);   // 曜日設定を選んだら、カレンダーがふわっと出る
+    return;
+  }
+  if(e.target.closest('[data-opencal]')){ openCal(true); return; }
+  const add = e.target.closest('[data-addt]'); if(add){ addTimeRow(add); return; }
+  const del = e.target.closest('[data-delt]'); if(del){ del.parentElement.remove(); return; }
   const chip = e.target.closest('.chips button');
   if(chip){
     const box = chip.parentElement;
