@@ -322,7 +322,8 @@
 
   .save{width:100%;height:60px;margin-top:10px;border-radius:999px;cursor:pointer;font-size:17px;font-weight:700;letter-spacing:.05em;
     border:1.5px solid rgba(255,255,255,.55);color:#fff;position:relative;text-shadow:0 1px 2px rgba(0,0,0,.18);
-    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),var(--g,linear-gradient(120deg,#9B87F5,#7C68EE));   /* 見てすぐ「インスタの保存」とわかる、その SNS の色（12/15 まなさん） */
+    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),var(--sg,var(--g,linear-gradient(120deg,#9B87F5,#7C68EE)));   /* 見てすぐ「インスタの保存」とわかる、その SNS の色（12/15 まなさん） */
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 14px 22px -14px rgba(60,40,90,.55)}
 
   /* ---------- はじめての登録 ---------- */
@@ -401,7 +402,8 @@
   .allrow .csave{height:60px;font-size:17.5px}
   .csave{height:54px;border-radius:999px;cursor:pointer;font:inherit;font-size:16.5px;font-weight:700;letter-spacing:.06em;
     border:1.5px solid rgba(255,255,255,.55);color:#fff;position:relative;text-shadow:0 1px 2px rgba(0,0,0,.18);
-    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),var(--g,linear-gradient(120deg,#9B87F5,#7C68EE));   /* 見てすぐ「インスタの保存」とわかる、その SNS の色（12/15 まなさん） */
+    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),var(--sg,var(--g,linear-gradient(120deg,#9B87F5,#7C68EE)));   /* 見てすぐ「インスタの保存」とわかる、その SNS の色（12/15 まなさん） */
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 12px 20px -14px rgba(60,40,90,.55);transition:transform .15s}
   .csave:active{transform:scale(.98)}
   .csave:disabled{cursor:default;opacity:.45;box-shadow:none}   /* まだ押せないときは、少しうすく */
@@ -1167,8 +1169,9 @@ function moreHtml(key){
 }
 
 
-/** 保存ボタンの色：その SNS をさりげなく思わせる、くすんだ色（12/15 まなさん） */
-const SAVE_TINT = { ig:'#C27A9E', x:'#6C7280', th:'#7C7682', fb:'#6A8CCB', tt:'#5E9EA4', pin:'#C06A74', sb:'#7B9BBE' };
+/** 保存ボタンの色（12/15 まなさん）：黒は透明感のある黒、Facebook・Pinterest は白とのグラデーション。ほか（IG・サロンボード）はアイコンの色 */
+const SAVE_BG = { x:'linear-gradient(180deg,rgba(60,60,68,.55),rgba(10,10,14,.72))', th:'linear-gradient(180deg,rgba(60,60,68,.55),rgba(10,10,14,.72))', tt:'linear-gradient(180deg,rgba(60,60,68,.55),rgba(10,10,14,.72))',
+  fb:'linear-gradient(120deg,#F2F7FF 0%,#7FB0FF 48%,#0866FF 100%)', pin:'linear-gradient(120deg,#FFF1F3 0%,#FF6B80 48%,#E60023 100%)' };
 function savedHtml(key, s){
   const v = savedCard[key];
   return `<div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : ''}</div>
@@ -1186,7 +1189,7 @@ function render(){
     : `<b>同じ時間で投稿</b><small>タップで日にちと時間を決める</small>`}</span>`;
   $('#syncOff').hidden = !sync;
   list.innerHTML = chosen.map(({key,s})=>`
-    <article class="draft" data-card="${key}" style="--g:${s.g};--sc:${SAVE_TINT[s.id] || '#8E7FD6'}">${savedCard[key] ? savedHtml(key, s) : `
+    <article class="draft" data-card="${key}" style="--g:${s.g};--sg:${SAVE_BG[s.id] || s.g}">${savedCard[key] ? savedHtml(key, s) : `
       <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : LIVE ? `<small>未接続</small>` : ''}
         ${chipHtml(`data-time="${key}"${sync?' disabled':''}`, atOf(key))}</div>
       ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
