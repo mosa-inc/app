@@ -321,8 +321,8 @@
   .toggle[aria-checked="true"]::after{transform:translateX(26px)}
 
   .save{width:100%;height:60px;margin-top:10px;border-radius:999px;cursor:pointer;font-size:17px;font-weight:700;letter-spacing:.05em;
-    border:2px solid transparent;color:#6A3FE0;
-    background:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,.25)) padding-box,linear-gradient(120deg,#FF7E9D 0%,#B062F0 50%,#6A4BE8 100%) border-box;   /* 透明なガラス＋目立つ虹の縁（12/15 まなさん） */
+    border:0;color:#6A3FE0;position:relative;
+    background:linear-gradient(160deg,rgba(255,255,255,.5),rgba(255,255,255,.12));   /* 中は透明なガラス、縁だけ虹（12/15 まなさん） */
     -webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 14px 28px -12px rgba(176,98,240,.75), 0 0 0 4px rgba(176,98,240,.08)}
 
@@ -401,11 +401,14 @@
   .allrow .why{justify-self:center}
   .allrow .csave{height:60px;font-size:17.5px}
   .csave{height:54px;border-radius:999px;cursor:pointer;font:inherit;font-size:16.5px;font-weight:700;letter-spacing:.06em;
-    border:2px solid transparent;color:#6A3FE0;
-    background:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,.25)) padding-box,linear-gradient(120deg,#FF7E9D 0%,#B062F0 50%,#6A4BE8 100%) border-box;   /* 透明なガラス＋目立つ虹の縁（12/15 まなさん） */
+    border:0;color:#6A3FE0;position:relative;
+    background:linear-gradient(160deg,rgba(255,255,255,.5),rgba(255,255,255,.12));   /* 中は透明なガラス、縁だけ虹（12/15 まなさん） */
     -webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 12px 24px -12px rgba(176,98,240,.75), 0 0 0 4px rgba(176,98,240,.08);transition:transform .15s}
   .csave:active{transform:scale(.98)}
+  .save::before,.csave::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;
+    background:linear-gradient(120deg,#FF7E9D 0%,#B062F0 50%,#6A4BE8 100%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
   .csave:disabled{cursor:default;opacity:.55;box-shadow:none}   /* まだ押せないときは、少しうすく */
   .drafting{padding:6px 2px 2px}
   .drafting small{display:block;font-size:12.5px;font-weight:700;color:var(--fresh-ink);margin-bottom:4px}
