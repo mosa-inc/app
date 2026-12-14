@@ -794,7 +794,7 @@ async function api(action, data={}){
     body: JSON.stringify({ action, token: store.get('deviceToken'), ...data }) });
   const out = await res.json();
   if(!out.ok){
-    if(out.error === 'not_registered'){ store.del('deviceToken'); showJoin(); }
+    if(out.error === 'not_registered'){ store.del('deviceToken'); store.del('meCache'); showJoin(); }
     throw new Error(out.error || 'エラー');
   }
   return out;
@@ -1767,6 +1767,7 @@ $('#join').addEventListener('submit', async e=>{
 
 function paintMe(){
   if(!ME) return;
+  if(LIVE) store.set('meCache', JSON.stringify(ME));   // 次に開いたとき、すぐ出せるように（12/15）
   $('#shopName').textContent = ME.shop;
   $('#staffName').textContent = ME.staff;
   drawIcons();
@@ -1775,6 +1776,10 @@ function paintMe(){
 async function load(){
   if(!LIVE){ drawIcons(); render(); return; }
   if(!store.get('deviceToken')){ showJoin(); return; }
+  // 前に開いたときの中身をすぐ出し、新しい中身が届いたら入れかえる（見本の店名が出ない・待たない・12/15）
+  let cached = null; try{ cached = JSON.parse(store.get('meCache') || 'null'); }catch(e){ cached = null; }
+  if(cached){ ME = cached; paintMe(); render(); }
+  else { $('#shopName').textContent = ''; $('#staffName').textContent = ''; }
   try{ ME = await api('me'); paintMe(); render(); }
   catch(err){ if(err.message !== 'not_registered') toast('読みこめませんでした：' + err.message); }
 }
