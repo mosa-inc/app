@@ -536,6 +536,11 @@
   .tagbox .tv em{font-style:normal;color:#A69CA6}
   .fld .tagbox .cnt{flex:none;display:inline;font-size:11.5px}
   .tagbox b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(124,104,238,.14);color:#6A57D8;font-size:17px;font-weight:500}
+  .donebox{display:flex;gap:12px;align-items:center;padding:12px;border-radius:20px;background:rgba(255,255,255,.6);border:1px solid rgba(124,104,238,.18)}
+  .donebox img{flex:none;width:64px;height:64px;border-radius:14px;object-fit:cover}
+  .donebox b{display:block;font-size:16px;color:#5B4BC4}
+  .donebox small{display:block;font-size:13px;color:#8C8189;margin-top:2px}
+  .donebox p{margin:4px 0 0;font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
   .nophoto{display:block;margin:8px auto 0;padding:4px 10px;border:0;background:none;font:inherit;font-size:13px;color:#8C8189;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:999px;background:rgba(140,129,137,.12)}
   .seg button{height:44px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:700;color:var(--ink-soft);background:transparent}
@@ -1039,11 +1044,12 @@ function vals(key){
   const ctaUrl = url ? `ご予約はこちら ${url}` : ctaProfile;
   const withCta = (body, cta) => [body, cta].filter(Boolean).join('\n\n');
   const v = {
-    ig:  { body: withCta(b.body, ctaProfile), tags: tagList.slice(0,5).join(' ') },
-    x:   { body: [head, ctaUrl].filter(Boolean).join('\n'), tags: (st.xTags || tagList.slice(0,2).join(' ')) },
-    th:  { body: withCta(b.body, ctaUrl), topic: (tagList[0] || '#ヘアスタイル').replace(/^#/, '').replace(/[.&]/g, '') },
+    // ＃ははじめは空（下の候補から選ぶと入る・12/15 まなさん）
+    ig:  { body: withCta(b.body, ctaProfile), tags: '' },
+    x:   { body: [head, ctaUrl].filter(Boolean).join('\n'), tags: '' },
+    th:  { body: withCta(b.body, ctaUrl), topic: '' },
     fb:  { body: withCta(b.body, ctaUrl) },
-    tt:  { body: withCta(b.body, ctaProfile), tags: tagList.slice(0,5).join(' '), privacy: '' },
+    tt:  { body: withCta(b.body, ctaProfile), tags: '', privacy: '' },
     pin: { title: `${head.replace(/[【】]/g,'')}${shop ? '｜' + shop : ''}`.slice(0,100), body: plain.slice(0,800), link: st.pinLink || url, board: st.pinBoard || '' },
     sb:  { author: sbAuthorFor(), cat: SB_CATS.includes(st.sbCat) ? st.sbCat : 'おすすめスタイル', coupon: '',
            title: head.replace(/[【】]/g,'').replace(/\p{Extended_Pictographic}\uFE0F?/gu,'').slice(0,25), body: [plain, st.sbFoot, 'ご予約はこちらのページから'].filter(Boolean).join('\n\n').slice(0,1000) },
@@ -1159,6 +1165,12 @@ function moreHtml(key){
 }
 
 
+function savedHtml(key, s){
+  const v = savedCard[key];
+  return `<div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : ''}</div>
+    <div class="donebox">${v.img ? `<img src="${v.img}" alt="">` : ''}<div><b>保存しました</b><small>${esc(v.label ? v.label + ' に投稿します' : '予約に入りました')}</small>${v.text ? `<p>${esc(v.text)}</p>` : ''}</div></div>
+    <div class="cfoot"><button type="button" class="nophoto" data-openbox>保存ボックスで見る</button><button type="button" class="csave" data-again="${key}">続けてつくる</button></div>`;
+}
 function render(){
   const chosen = targets();
   drawAccounts();
@@ -1170,7 +1182,7 @@ function render(){
     : `<b>同じ時間で投稿</b><small>タップで日にちと時間を決める</small>`}</span>`;
   $('#syncOff').hidden = !sync;
   list.innerHTML = chosen.map(({key,s})=>`
-    <article class="draft" style="--g:${s.g}">
+    <article class="draft" data-card="${key}" style="--g:${s.g}">${savedCard[key] ? savedHtml(key, s) : `
       <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : LIVE ? `<small>未接続</small>` : ''}
         ${chipHtml(`data-time="${key}"${sync?' disabled':''}`, atOf(key))}</div>
       ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
@@ -1181,7 +1193,7 @@ function render(){
         : showText(key) ? formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
       <p class="hint2" data-lh="${key}"${showText(key) && linkHint(key)?'':' hidden'}>${showText(key) ? linkHint(key) : ''}</p>
       <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
-    </article>`).join('');
+    `}</article>`).join('');
 
   list.querySelectorAll('textarea').forEach(grow);
   // よこに流れる選択肢は、選んでいるものが見えるところまで送っておく
@@ -1524,16 +1536,29 @@ async function addImages(key, images){
   return { img, imgs };
 }
 /** 1枚のカードを保存する（＝その時間に投稿される予約になる） */
+// 保存したカードは、その場所で「保存しました」を見せる（ほかの画面に移らない・12/15 まなさん）
+const savedCard = {};
+function noteSaved(key, label){
+  const m = cardMedia[key], v = vals(key);
+  savedCard[key] = { label, img: m && !m.video ? URL.createObjectURL(m.file) : '', text: (v.title || v.body || '').split('\n')[0] };
+}
+/** カードを描きなおしても、見ている場所がずれないように */
+function keepPlace(key, fn){
+  const el = list.querySelector(`[data-card="${key}"]`), y = el ? el.getBoundingClientRect().top : null;
+  fn();
+  const el2 = list.querySelector(`[data-card="${key}"]`);
+  if(el2 && y !== null) window.scrollBy(0, el2.getBoundingClientRect().top - y);
+}
 async function saveCard(key, btn){
   const t = targets().find(x => x.key === key); if(!t || whyNot(t)) return;
   const at = atOf(key);
-  const clear = () => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; };
+  const clear = () => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); };
   if(!LIVE){
     const v = vals(key), m = cardMedia[key], label = at ? atLabel(at) : '明日 10:00';
     demoSaved.unshift({ postId: 'D' + Date.now(), status: '予約', label, sns: t.s.id, who: t.who, username: '',
       text: (v.title || v.body || '').split('\n')[0], img: m && !m.video ? URL.createObjectURL(m.file) : '', kind: m && m.video ? 'REELS' : 'IMAGE',
       full: t.s.id === 'sb' ? (v.body || '') : captionOf(key), title: t.s.id === 'sb' ? (v.title || '') : '', cat: t.s.id === 'sb' ? (v.cat || '') : '' });
-    clear(); if(btn) toast(`保存しました。${label} に投稿します`); render(); return;
+    noteSaved(key, label); clear(); keepPlace(key, render); return;
   }
   btn.dataset.busy = '1'; btn.disabled = true; btn.textContent = '保存しています…';
   try{
@@ -1545,19 +1570,20 @@ async function saveCard(key, btn){
     else im = await addImages(key, images);
     const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
     const out = await api('schedule', { images, habit: habitPlan(), targets: [{ sns: t.s.id, who: t.who, caption, img: 0, imgs: im.imgs, video, at: at ? at.toISOString() : undefined }] });
-    ME = out; clear();
-    toast(`保存しました。${(out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''} に投稿します`);
+    ME = out; noteSaved(key, (out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''); clear();
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
   }
   delete btn.dataset.busy;
-  paintMe(); render();
+  paintMe(); keepPlace(key, render);
 }
 list.addEventListener('click', e => {
+  const ag = e.target.closest('[data-again]'); if(ag){ delete savedCard[ag.dataset.again]; keepPlace(ag.dataset.again, render); return; }
+  if(e.target.closest('[data-openbox]')){ boxBtn.click(); return; }
   const b = e.target.closest('[data-save]'); if(b && !b.disabled) saveCard(b.dataset.save, b);
 });
 /** いま保存できるカード（写真・文がそろっている） */
-const readyKeys = (chosen = targets()) => chosen.filter(t => !drafting.has(t.key) && !whyNot(t)).map(t => t.key);
+const readyKeys = (chosen = targets()) => chosen.filter(t => !savedCard[t.key] && !drafting.has(t.key) && !whyNot(t)).map(t => t.key);
 /** 同じ時間のとき：保存できるカードを1回でまとめて保存する（それぞれの SNS の予約になる） */
 $('#saveAll').addEventListener('click', async () => {
   const btn = $('#saveAll'), keys = readyKeys(); if(!keys.length) return;
@@ -1576,7 +1602,8 @@ $('#saveAll').addEventListener('click', async () => {
     }
     const out = await api('schedule', { images, habit: habitPlan(), targets: tg });
     ME = out;
-    keys.forEach(key => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; });
+    keys.forEach((key, i) => noteSaved(key, (out.scheduled && out.scheduled[i] && out.scheduled[i].label) || (out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''));
+    keys.forEach(key => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); });
     toast(`${keys.length}件 保存しました。${(out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''} に投稿します`);
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
