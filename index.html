@@ -321,9 +321,9 @@
   .toggle[aria-checked="true"]::after{transform:translateX(26px)}
 
   .save{width:100%;height:60px;margin-top:10px;border-radius:999px;cursor:pointer;font-size:17px;font-weight:700;letter-spacing:.05em;
-    border:0;color:#6A3FE0;position:relative;
-    background:transparent;   /* 中は透明（うしろがそのまま見える）、縁だけ虹（12/15 まなさん） */
-    box-shadow:0 0 16px -2px rgba(176,98,240,.45)}
+    border:1.5px solid color-mix(in srgb,var(--sc,#8E7FD6) 42%,transparent);color:color-mix(in srgb,var(--sc,#8E7FD6) 88%,#1E1A24);position:relative;
+    background:color-mix(in srgb,var(--sc,#8E7FD6) 12%,rgba(255,255,255,.35));   /* その SNS をさりげなく思わせる、ひかえめな色（12/15 まなさん） */
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
 
   /* ---------- はじめての登録 ---------- */
   .join{display:grid;gap:14px;padding:8px 4px 4px}
@@ -400,14 +400,11 @@
   .allrow .why{justify-self:center}
   .allrow .csave{height:60px;font-size:17.5px}
   .csave{height:54px;border-radius:999px;cursor:pointer;font:inherit;font-size:16.5px;font-weight:700;letter-spacing:.06em;
-    border:0;color:#6A3FE0;position:relative;
-    background:transparent;   /* 中は透明（うしろがそのまま見える）、縁だけ虹（12/15 まなさん） */
-    box-shadow:0 0 16px -2px rgba(176,98,240,.45);transition:transform .15s}
+    border:1.5px solid color-mix(in srgb,var(--sc,#8E7FD6) 42%,transparent);color:color-mix(in srgb,var(--sc,#8E7FD6) 88%,#1E1A24);position:relative;
+    background:color-mix(in srgb,var(--sc,#8E7FD6) 12%,rgba(255,255,255,.35));   /* その SNS をさりげなく思わせる、ひかえめな色（12/15 まなさん） */
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7);transition:transform .15s}
   .csave:active{transform:scale(.98)}
-  .save::before,.csave::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;
-    background:linear-gradient(120deg,#FF7E9D 0%,#B062F0 50%,#6A4BE8 100%);
-    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-  .csave:disabled{cursor:default;opacity:.6}   /* まだ押せないときは、少しうすく */
+  .csave:disabled{cursor:default;opacity:.5}   /* まだ押せないときは、少しうすく */
   .drafting{padding:6px 2px 2px}
   .drafting small{display:block;font-size:12.5px;font-weight:700;color:var(--fresh-ink);margin-bottom:4px}
   /* 保存ボックス */
@@ -1170,6 +1167,8 @@ function moreHtml(key){
 }
 
 
+/** 保存ボタンの色：その SNS をさりげなく思わせる、くすんだ色（12/15 まなさん） */
+const SAVE_TINT = { ig:'#C27A9E', x:'#6C7280', th:'#7C7682', fb:'#6A8CCB', tt:'#5E9EA4', pin:'#C06A74', sb:'#7B9BBE' };
 function savedHtml(key, s){
   const v = savedCard[key];
   return `<div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : ''}</div>
@@ -1187,7 +1186,7 @@ function render(){
     : `<b>同じ時間で投稿</b><small>タップで日にちと時間を決める</small>`}</span>`;
   $('#syncOff').hidden = !sync;
   list.innerHTML = chosen.map(({key,s})=>`
-    <article class="draft" data-card="${key}" style="--g:${s.g}">${savedCard[key] ? savedHtml(key, s) : `
+    <article class="draft" data-card="${key}" style="--g:${s.g};--sc:${SAVE_TINT[s.id] || '#8E7FD6'}">${savedCard[key] ? savedHtml(key, s) : `
       <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : LIVE ? `<small>未接続</small>` : ''}
         ${chipHtml(`data-time="${key}"${sync?' disabled':''}`, atOf(key))}</div>
       ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
