@@ -513,6 +513,26 @@
     -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 40px 70px -20px rgba(60,50,80,.5);
     opacity:0;transform:translateY(40px) scale(.96);filter:blur(6px);transition:transform .55s cubic-bezier(.16,1,.3,1),opacity .4s,filter .4s}
   .tsheet.on .tcard{opacity:1;transform:none;filter:none}
+  /* ＃の板は、うしろが透けるクリアなガラス */
+  .hsheet .tback{background:rgba(60,50,80,.08)}
+  .hsheet .tcard{background:linear-gradient(160deg,rgba(255,255,255,.62),rgba(244,237,250,.48));-webkit-backdrop-filter:blur(26px) saturate(1.4);backdrop-filter:blur(26px) saturate(1.4);gap:12px}
+  .hhd{display:flex;align-items:baseline;justify-content:space-between;font-weight:700;font-size:16px;color:var(--ink)}
+  .hhd small{font-size:12.5px;font-weight:500;color:#8C8189}
+  .hhd small.over{color:#E0475B}
+  .hsel{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}
+  .hsel button{height:32px;padding:0 10px 0 12px;border-radius:999px;border:0;background:#7C68EE;color:#fff;font:inherit;font-size:13px;cursor:pointer;box-shadow:0 6px 12px -6px rgba(124,104,238,.7)}
+  .hsel button i{font-style:normal;margin-left:6px;opacity:.8}
+  .hsel em{font-style:normal;font-size:13px;color:#A69CA6;line-height:32px}
+  .hin{display:flex;gap:8px}
+  .hin input{flex:1;min-width:0;height:48px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(124,104,238,.28);background:rgba(255,255,255,.7);font:inherit;font-size:16px;color:var(--ink)}
+  .hin button{flex:none;height:48px;padding:0 18px;border-radius:999px;border:0;background:rgba(124,104,238,.14);color:#5B4BC4;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+  .hsheet .tagpick{max-height:30vh;overflow:auto}
+  .hok{height:52px}
+  /* カードの＃の欄：タップで板が開く */
+  .tagbox{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;min-height:44px;padding:8px 40px 8px 0;border:0;background:none;cursor:pointer;font:inherit;text-align:left;position:relative}
+  .tagbox span{font-size:13.5px;color:#5B4BC4;background:rgba(124,104,238,.1);border-radius:999px;padding:4px 10px}
+  .tagbox em{font-style:normal;font-size:15px;color:#A69CA6}
+  .tagbox b{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(124,104,238,.14);color:#6A57D8;font-size:18px;font-weight:500}
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:999px;background:rgba(140,129,137,.12)}
   .seg button{height:44px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:700;color:var(--ink-soft);background:transparent}
   .seg button[aria-pressed="true"]{color:var(--ink);background:#fff;box-shadow:0 6px 12px -6px rgba(70,60,90,.4)}
@@ -609,6 +629,19 @@
   </main>
 
 
+  <!-- ＃を足す板（ふわっと・半透明）：自分で書く＋今まで使った＃から選ぶ（12/15 まなさん） -->
+  <div class="tsheet hsheet" id="hsheet" aria-hidden="true">
+    <div class="tback" data-hclose></div>
+    <div class="tcard" role="dialog" aria-label="ハッシュタグ">
+      <div class="hhd"><span id="hTitle">ハッシュタグ</span><small id="hCnt"></small></div>
+      <div class="hsel" id="hSel" aria-live="polite"></div>
+      <div class="hin"><input id="hIn" type="text" placeholder="＃を自分で書く" aria-label="＃を自分で書く" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" enterkeyhint="done"><button type="button" id="hAdd">足す</button></div>
+      <p class="tlb" id="hCandLb">今まで使った＃</p>
+      <div class="tagpick" id="hCand" role="group" aria-label="今まで使った＃"></div>
+      <button type="button" class="tok hok" id="hOk">決める</button>
+    </div>
+  </div>
+
   <!-- 日と時間を選ぶ板（下からふわっと） -->
   <div class="tsheet" id="tsheet" aria-hidden="true">
     <div class="tback" data-close></div>
@@ -703,13 +736,14 @@ function formsFor(key){
   const id = snsOf(key);
   if(id==='ig'){
     if(fmtOf(key)==='ストーリーズ') return [];               // ストーリーズは本文の欄がない（文字は写真の中・リンクはステッカー）
-    return [{f:'body', ph:'本文', area:1, total:2200}, {f:'tags', ph:'#ハッシュタグ', tags:30, rec:5, total:2200}];
+    // ＃は5個まで（Instagram が 2025年12月から1投稿5個までにした）
+    return [{f:'body', ph:'本文', area:1, total:2200}, {f:'tags', ph:'#ハッシュタグ', tags:5, total:2200}];
   }
   return {
     x:   [{f:'body', ph:'本文', area:1, total:280, w:1}, {f:'tags', ph:'#ハッシュタグ', rec:2, total:280, w:1}],
-    th:  [{f:'body', ph:'本文', area:1, max:500}, {f:'topic', ph:'トピック（1つ）', max:50}],
+    th:  [{f:'body', ph:'本文', area:1, max:500}, {f:'topic', ph:'トピック（1つ）', max:50, one:1}],   // Threads のタグは1投稿1つだけ
     fb:  [{f:'body', ph:'本文', area:1, max:63206}],
-    tt:  [{f:'body', ph:'説明（#タグもここに）', area:1, max:2200},
+    tt:  [{f:'body', ph:'説明', area:1, total:2200}, {f:'tags', ph:'#ハッシュタグ', rec:5, total:2200},
           {f:'privacy', ph:'公開範囲を選ぶ', sel:['みんな','フォロワー','友達','自分だけ']}],
     pin: [{f:'title', ph:'タイトル（最初の30字ほどが見えます）', max:100, title:1}, {f:'body', ph:'説明', area:1, max:800},
           {f:'link', ph:'リンク（予約ページ）', url:1}, {f:'board', ph:'ボード'}],
@@ -776,6 +810,7 @@ const lineCount = t => ((t || '').match(/\n/g) || []).length;
 const warnOf = (key, d) => !!d.rec && tagCount(vals(key)[d.f]) > d.rec;
 function cntText(key, d){
   const v = vals(key);
+  if(d.one) return v[d.f] ? '1 / 1個' : '0 / 1個';
   if(d.f==='tags'){ const n = tagCount(v.tags); return d.rec && n > d.rec ? `${n}個（おすすめは${d.rec}個まで）` : `${n} / ${d.rec || d.tags}個`; }
   if(d.noEmoji && EMOJI.test(v[d.f]||'')) return '絵文字は入れられません';
   // X は「日本語1字＝2」で数えるので、ほかと同じ「字」で見せる（日本語なら140字まで）
@@ -1002,7 +1037,7 @@ function vals(key){
     x:   { body: [head, ctaUrl].filter(Boolean).join('\n'), tags: (st.xTags || tagList.slice(0,2).join(' ')) },
     th:  { body: withCta(b.body, ctaUrl), topic: (tagList[0] || '#ヘアスタイル').replace(/^#/, '').replace(/[.&]/g, '') },
     fb:  { body: withCta(b.body, ctaUrl) },
-    tt:  { body: [withCta(b.body, ctaProfile), tagList.slice(0,5).join(' ')].filter(Boolean).join('\n\n'), privacy: '' },
+    tt:  { body: withCta(b.body, ctaProfile), tags: tagList.slice(0,5).join(' '), privacy: '' },
     pin: { title: `${head.replace(/[【】]/g,'')}${shop ? '｜' + shop : ''}`.slice(0,100), body: plain.slice(0,800), link: st.pinLink || url, board: st.pinBoard || '' },
     sb:  { author: sbAuthorFor(), cat: SB_CATS.includes(st.sbCat) ? st.sbCat : 'おすすめスタイル', coupon: '',
            title: head.replace(/[【】]/g,'').replace(/\p{Extended_Pictographic}\uFE0F?/gu,'').slice(0,25), body: [plain, st.sbFoot, 'ご予約はこちらのページから'].filter(Boolean).join('\n\n').slice(0,1000) },
@@ -1042,13 +1077,18 @@ function fieldHtml(key, d){
       const on = d.none && o === d.none ? !val : o === val;
       return `<button type="button" data-pk="${esc(key)}|${d.f}|${esc(d.none && o === d.none ? '' : o)}" aria-pressed="${on}">${esc(d.label ? d.label(o) : o)}</button>`; }).join('')}</div></div>`;
   }
+  if(d.f==='tags' || d.one){
+    const list2 = d.one ? (val ? ['#' + val] : []) : (val.match(/#[^\s#]+/g) || []);
+    const cnt2 = `<span class="cnt${overOf(key,d)?' over':warnOf(key,d)?' warn':''}" data-cnt="${key}|${d.f}">${cntText(key,d)}</span>`;
+    return `<div class="fld"><button type="button" class="tagbox" data-hs="${key}|${d.f}" aria-label="ハッシュタグを足す">${list2.length
+      ? list2.map(t => `<span>${esc(t)}</span>`).join('') : `<em>${d.one ? '＃トピックを1つ' : '＃ハッシュタグ'}</em>`}<b aria-hidden="true">＋</b></button>${cnt2}</div>`;
+  }
   if(d.sel) box = `<select ${name} required aria-label="${d.ph}"><option value="" disabled${val?'':' selected'}>${d.ph}</option>${d.sel.map(o=>`<option${o===val?' selected':''}>${o}</option>`).join('')}</select>`;
   else if(d.area) box = `<textarea ${name} placeholder="${d.ph}" aria-label="${d.ph}">${esc(val)}</textarea>`;
   else box = `<input ${name} type="${d.url?'url':'text'}" value="${esc(val)}" placeholder="${d.ph}" aria-label="${d.ph}">`;
   const cnt = (d.max || d.total || d.tags || d.rec || d.noEmoji) && !(d.total && !d.area && d.f!=='tags')
     ? `<span class="cnt${overOf(key,d)?' over':warnOf(key,d)?' warn':''}" data-cnt="${key}|${d.f}">${cntText(key,d)}</span>` : '';
-  const tp = d.f==='tags' || (snsOf(key)==='tt' && d.f==='body') ? tagPickHtml(key, d) : '';
-  return `<div class="fld${d.title?' title':''}">${box}${cnt}</div>${tp}`;
+  return `<div class="fld${d.title?' title':''}">${box}${cnt}</div>`;
 }
 const needPick = (key, d) => d.pick && !d.optional && !pickEmpty(d) && !vals(key)[d.f];
 const formOk = key => formsFor(key).every(d => !overOf(key, d) && !(d.sel && !vals(key)[d.f]) && !needPick(key, d));
@@ -1294,6 +1334,67 @@ function decide(hm){
 }
 $('#tAuto').addEventListener('click', ()=>putTime(null));
 $('#tOk').addEventListener('click', ()=>decide($('#tTime').value));
+
+// ---------- ＃を足す板 ----------
+const hsheet = $('#hsheet');
+let hFor = null, hWork = [];
+const myTags = () => { try{ return JSON.parse(store.get('myTags') || '[]'); }catch(e){ return []; } };
+const tagDefOf = (key, f) => formsFor(key).find(d => d.f === f) || {};
+const hMax = d => d.one ? 1 : (d.tags || d.rec || 10);
+function normTag(t, one){
+  t = String(t || '').replace(/[＃#]/g, '').replace(/[\s、,，。.!?！？&]+/g, '').slice(0, one ? 50 : 40);
+  return t ? '#' + t : '';
+}
+function openTags(key, f){
+  const d = tagDefOf(key, f); hFor = {key, f, d};
+  const v = vals(key)[f] || '';
+  hWork = d.one ? (v ? ['#' + v] : []) : (v.match(/#[^\s#]+/g) || []);
+  $('#hTitle').textContent = d.one ? 'トピック（1つ）' : 'ハッシュタグ';
+  $('#hIn').value = ''; $('#hIn').placeholder = d.one ? 'トピックを自分で書く' : '＃を自分で書く';
+  paintTags();
+  hsheet.classList.add('on'); hsheet.setAttribute('aria-hidden','false');
+}
+function paintTags(){
+  const d = hFor.d, max = hMax(d), n = hWork.length;
+  const c = $('#hCnt'); c.textContent = d.one ? `${n} / 1つ` : d.tags ? `${n} / ${max}個` : `${n}個（おすすめ${max}個まで）`;
+  c.classList.toggle('over', !!d.tags && n > max);
+  $('#hSel').innerHTML = n ? hWork.map(t => `<button type="button" data-hrm="${esc(t)}" aria-label="${esc(t)} を外す">${esc(t)}<i aria-hidden="true">×</i></button>`).join('')
+    : `<em>下から選ぶか、自分で書いてください</em>`;
+  const cand = [...new Set([...myTags(), ...usedTags(hFor.key)])].filter(Boolean).slice(0, 30);
+  $('#hCandLb').hidden = !cand.length;
+  $('#hCand').innerHTML = cand.map(t => `<button type="button" data-hpick="${esc(t)}" aria-pressed="${hWork.includes(t)}">${esc(t)}</button>`).join('');
+}
+function addTag(t){
+  const d = hFor.d; t = normTag(t, d.one); if(!t) return;
+  if(hWork.includes(t)){ hWork = hWork.filter(x => x !== t); paintTags(); return; }
+  if(d.one) hWork = [t];
+  else if(d.tags && hWork.length >= d.tags){ toast(`${d.tags}個までです。どれかを外してください`); return; }
+  else hWork.push(t);
+  paintTags();
+}
+function closeTags(){
+  if(!hFor) return;
+  const {key, f, d} = hFor;
+  vals(key)[f] = d.one ? (hWork[0] || '').replace(/^#/, '') : hWork.join(' ');
+  hFor = null; hsheet.classList.remove('on'); hsheet.setAttribute('aria-hidden','true');
+  render();
+}
+$('#hAdd').addEventListener('click', ()=>{
+  const raw = $('#hIn').value; if(!raw.trim()) return;
+  raw.split(/[\s、,，]+/).map(x => normTag(x, hFor.d.one)).filter(Boolean).forEach(t => {
+    if(!hWork.includes(t)) addTag(t);
+    const m = myTags().filter(x => x !== t); m.unshift(t); store.set('myTags', JSON.stringify(m.slice(0, 40)));   // 自分で書いた＃は、次から候補に出す
+  });
+  $('#hIn').value = ''; paintTags();
+});
+$('#hIn').addEventListener('keydown', e=>{ if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); $('#hAdd').click(); } });
+$('#hOk').addEventListener('click', closeTags);
+hsheet.addEventListener('click', e=>{
+  if(e.target.closest('[data-hclose]')) return closeTags();
+  const rm = e.target.closest('[data-hrm]'); if(rm){ hWork = hWork.filter(x => x !== rm.dataset.hrm); paintTags(); return; }
+  const pk = e.target.closest('[data-hpick]'); if(pk) addTag(pk.dataset.hpick);
+});
+list.addEventListener('click', e=>{ const b = e.target.closest('[data-hs]'); if(b){ const [k, f] = b.dataset.hs.split('|'); openTags(k, f); } });
 
 function onField(e){
   const t = e.target.closest('[data-f]'); if(!t) return;
