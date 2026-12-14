@@ -529,10 +529,14 @@
   .hsheet .tagpick{max-height:30vh;overflow:auto}
   .hok{height:52px}
   /* カードの＃の欄：タップで板が開く */
-  .tagbox{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;min-height:44px;padding:8px 40px 8px 0;border:0;background:none;cursor:pointer;font:inherit;text-align:left;position:relative}
-  .tagbox span{font-size:13.5px;color:#5B4BC4;background:rgba(124,104,238,.1);border-radius:999px;padding:4px 10px}
-  .tagbox em{font-style:normal;font-size:15px;color:#A69CA6}
-  .tagbox b{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(124,104,238,.14);color:#6A57D8;font-size:18px;font-weight:500}
+  .tagbox{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;text-align:left}
+  .tagbox .tl{flex:none;font-size:16px;font-weight:700;color:#7C68EE}
+  .tagbox .tv{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:#5B4BC4}
+  .tagbox .tv small{font-size:12px;color:#8C8189}
+  .tagbox .tv em{font-style:normal;color:#A69CA6}
+  .fld .tagbox .cnt{flex:none;display:inline;font-size:11.5px}
+  .tagbox b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(124,104,238,.14);color:#6A57D8;font-size:17px;font-weight:500}
+  .nophoto{display:block;margin:8px auto 0;padding:4px 10px;border:0;background:none;font:inherit;font-size:13px;color:#8C8189;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:999px;background:rgba(140,129,137,.12)}
   .seg button{height:44px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:700;color:var(--ink-soft);background:transparent}
   .seg button[aria-pressed="true"]{color:var(--ink);background:#fff;box-shadow:0 6px 12px -6px rgba(70,60,90,.4)}
@@ -1018,7 +1022,9 @@ async function makeDraft(key){
   draftMs[key] = Math.round(performance.now() - t0);
 }
 /** 文の欄を出すか：写真（動画）が要る SNS は、入れてから。文だけでよい SNS は、はじめから */
-const showText = key => !!cardMedia[key] || !!mediaRule(key).optional;
+// どの SNS も、写真を入れてから文と＃を出す（そろえる・12/15 まなさん）。文だけでよい SNS は「写真なしで書く」で出す
+const textOnly = new Set();
+const showText = key => !!cardMedia[key] || textOnly.has(key);
 
 /** その SNS の枠に合わせた下書き（直したところは、そのまま残す） */
 function vals(key){
@@ -1078,10 +1084,10 @@ function fieldHtml(key, d){
       return `<button type="button" data-pk="${esc(key)}|${d.f}|${esc(d.none && o === d.none ? '' : o)}" aria-pressed="${on}">${esc(d.label ? d.label(o) : o)}</button>`; }).join('')}</div></div>`;
   }
   if(d.f==='tags' || d.one){
+    // ＃はどの SNS も同じ1行（2つまで見せて、あとは「ほか n個」）。タップで板が開く（12/15 まなさん）
     const list2 = d.one ? (val ? ['#' + val] : []) : (val.match(/#[^\s#]+/g) || []);
-    const cnt2 = `<span class="cnt${overOf(key,d)?' over':warnOf(key,d)?' warn':''}" data-cnt="${key}|${d.f}">${cntText(key,d)}</span>`;
-    return `<div class="fld"><button type="button" class="tagbox" data-hs="${key}|${d.f}" aria-label="ハッシュタグを足す">${list2.length
-      ? list2.map(t => `<span>${esc(t)}</span>`).join('') : `<em>${d.one ? '＃トピックを1つ' : '＃ハッシュタグ'}</em>`}<b aria-hidden="true">＋</b></button>${cnt2}</div>`;
+    const shown = list2.length ? esc(list2.slice(0, 2).join(' ')) + (list2.length > 2 ? `<small> ほか${list2.length - 2}個</small>` : '') : `<em>${d.one ? 'トピックを1つ選ぶ' : 'タップして選ぶ'}</em>`;
+    return `<div class="fld"><button type="button" class="tagbox" data-hs="${key}|${d.f}" aria-label="ハッシュタグを選ぶ"><span class="tl" aria-hidden="true">＃</span><span class="tv">${shown}</span><span class="cnt${overOf(key,d)?' over':warnOf(key,d)?' warn':''}" data-cnt="${key}|${d.f}">${d.one ? (val ? '1/1' : '0/1') : list2.length + '/' + hMax(d)}</span><b aria-hidden="true">＋</b></button></div>`;
   }
   if(d.sel) box = `<select ${name} required aria-label="${d.ph}"><option value="" disabled${val?'':' selected'}>${d.ph}</option>${d.sel.map(o=>`<option${o===val?' selected':''}>${o}</option>`).join('')}</select>`;
   else if(d.area) box = `<textarea ${name} placeholder="${d.ph}" aria-label="${d.ph}">${esc(val)}</textarea>`;
@@ -1109,7 +1115,7 @@ function whyNot(t){
   if(LIVE && t.s.id==='ig' && fmtOf(t.key)==='ストーリーズ') return `${name}は準備中です（いまはフィードとリール）`;
   if(LIVE && cardMedia[t.key] && cardMedia[t.key].video && !/^video\/(mp4|quicktime)$/.test(cardMedia[t.key].file.type)) return `${name}：動画は mp4 か mov にしてください`;
   if(LIVE && cardMedia[t.key] && cardMedia[t.key].video && cardMedia[t.key].file.size > 200*1024*1024) return `${name}：動画は200MBまでにしてください`;
-  if(!cardMedia[t.key] && !mediaRule(t.key).optional) return `${name}：${{video:'動画', image:'写真'}[mediaRule(t.key).kind] || '写真か動画'}を入れてください`;
+  if(!cardMedia[t.key] && !textOnly.has(t.key)) return `${name}：${{video:'動画', image:'写真'}[mediaRule(t.key).kind] || '写真か動画'}を入れてください`;
   const mp = mediaProblem(t.key); if(mp) return `${name}：${mp}`;
   for(const d of formsFor(t.key)){
     if(d.sel && !vals(t.key)[d.f]) return `${name}：${d.ph.replace('を選ぶ','')}を選んでください`;
@@ -1169,6 +1175,7 @@ function render(){
         ${chipHtml(`data-time="${key}"${sync?' disabled':''}`, atOf(key))}</div>
       ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
       ${imgHtml(key)}
+      ${mediaRule(key).optional && !cardMedia[key] && !textOnly.has(key) ? `<button type="button" class="nophoto" data-nophoto="${key}">写真なしで書く</button>` : ''}
       ${s.id==='ig' && fmtOf(key)==='ストーリーズ' ? `<p class="hint2">文字は写真の中に入れます。リンクはリンクスタンプで付けます</p>` : ''}
       ${drafting.has(key) ? `<div class="drafting" aria-live="polite"><small>文を作っています</small><div class="line"></div><div class="line"></div><div class="line"></div></div>`
         : showText(key) ? formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
@@ -1190,7 +1197,7 @@ function paintGo(chosen = targets()){
   chosen.forEach(t => {
     const b = list.querySelector(`[data-save="${t.key}"]`), w = list.querySelector(`[data-why="${t.key}"]`); if(!w) return;
     const why = drafting.has(t.key) ? '' : whyNot(t);
-    const noMedia = !cardMedia[t.key] && !mediaRule(t.key).optional;
+    const noMedia = !cardMedia[t.key] && !textOnly.has(t.key);
     if(b) b.disabled = !!why || drafting.has(t.key) || b.dataset.busy === '1';
     w.textContent = noMedia || (LIVE && !connected(t.key)) ? '' : why.replace(/^[^：]*：/, ''); w.hidden = !w.textContent;
   });
@@ -1394,6 +1401,7 @@ hsheet.addEventListener('click', e=>{
   const rm = e.target.closest('[data-hrm]'); if(rm){ hWork = hWork.filter(x => x !== rm.dataset.hrm); paintTags(); return; }
   const pk = e.target.closest('[data-hpick]'); if(pk) addTag(pk.dataset.hpick);
 });
+list.addEventListener('click', e=>{ const n = e.target.closest('[data-nophoto]'); if(n){ textOnly.add(n.dataset.nophoto); render(); } });
 list.addEventListener('click', e=>{ const b = e.target.closest('[data-hs]'); if(b){ const [k, f] = b.dataset.hs.split('|'); openTags(k, f); } });
 
 function onField(e){
