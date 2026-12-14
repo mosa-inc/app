@@ -321,7 +321,7 @@
   .toggle[aria-checked="true"]::after{transform:translateX(26px)}
 
   .save{width:100%;height:60px;margin-top:10px;border-radius:999px;cursor:pointer;font-size:17px;font-weight:700;color:#fff;letter-spacing:.05em;
-    border:1.5px solid rgba(255,255,255,.55);background:linear-gradient(180deg,var(--purple-hi) 0%,var(--purple) 75%);
+    border:1.5px solid rgba(255,255,255,.6);background:linear-gradient(120deg,#FF7E9D 0%,#B062F0 48%,#6A4BE8 100%);   /* 目立つ色（12/15 まなさん） */
     box-shadow:inset 0 3px 4px rgba(255,255,255,.5), inset 0 -6px 12px rgba(60,40,170,.3), 0 24px 30px -14px rgba(124,104,238,.85)}
 
   /* ---------- はじめての登録 ---------- */
@@ -399,10 +399,10 @@
   .allrow .why{justify-self:center}
   .allrow .csave{height:60px;font-size:17.5px}
   .csave{height:54px;border-radius:999px;cursor:pointer;font:inherit;font-size:16.5px;font-weight:700;color:#fff;letter-spacing:.06em;
-    border:1.5px solid rgba(255,255,255,.55);background:linear-gradient(180deg,var(--purple-hi) 0%,var(--purple) 75%);
+    border:1.5px solid rgba(255,255,255,.6);background:linear-gradient(120deg,#FF7E9D 0%,#B062F0 48%,#6A4BE8 100%);   /* 目立つ色（12/15 まなさん） */
     box-shadow:inset 0 3px 4px rgba(255,255,255,.5), inset 0 -6px 12px rgba(60,40,170,.3), 0 18px 24px -14px rgba(124,104,238,.8);transition:transform .15s}
   .csave:active{transform:scale(.98)}
-  .csave:disabled{cursor:default;opacity:.42;box-shadow:none}
+  .csave:disabled{cursor:default;opacity:.72;filter:saturate(.75);box-shadow:none}   /* まだ押せないときも色は見える */
   .drafting{padding:6px 2px 2px}
   .drafting small{display:block;font-size:12.5px;font-weight:700;color:var(--fresh-ink);margin-bottom:4px}
   /* 保存ボックス */
