@@ -1586,7 +1586,7 @@ document.getElementById('setForm').addEventListener('input', e => { if(e.target.
 const soon = `<p class="hint">この SNS は、Instagram のあとにつなぎます（準備中）</p>`;
 const connectBtn = (s, who='shop', label='') => {
   const c = LIVE && ME && ME.connected[s.id+':'+who];
-  if(c) return `<button type="button" class="connect done" data-sns="${s.id}" data-who="${who}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>@${esc(c.username)} とつながっています</span></button>
+  if(c) return `<button type="button" class="connect done" data-sns="${s.id}" data-who="${who}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>@${esc(c.username)} と接続</span></button>
                 <button type="button" class="unlink" data-unlink="${s.id}" data-who="${who}">つながりを外す</button>`;
   return `<button type="button" class="connect" data-sns="${s.id}" data-who="${who}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>${label || s.name + ' とつなぐ'}</span></button>`;
 };
@@ -1611,7 +1611,7 @@ function learnedHtml(key){
 }
 const statusChip = id => {
   if(!LIVE) return id==='sb' ? '未登録' : '未接続';
-  if(ME && (ME.connected[id+':shop'] || ME.connected[id+':me'])) return 'つながっています';
+  if(ME && (ME.connected[id+':shop'] || ME.connected[id+':me'])) return '接続';
   return LIVE_SNS.includes(id) ? '未接続' : '準備中';
 };
 
@@ -1646,7 +1646,7 @@ function groups(){
     {icon:sn('pin'), body: connectBtn(sn('pin')) + (LIVE?soon:'') + fText('pinBoard','ピンを入れるボード','ヘアスタイル') + fText('pinLink','ピンのリンク先','※空なら予約ページのURL','url')},
     {icon:sn('sb'), body:
       // サロンボードは公式の窓口がないので、Muse が投稿する。ID・パスワードは Muse の側にだけ置き、この画面では預からない
-      ((LIVE && ME && ME.connected['sb:shop']) ? hint('つながっています。予約した時間に Muse が投稿します')
+      ((LIVE && ME && ME.connected['sb:shop']) ? hint('接続しています。予約した時間に Muse が投稿します')
         : hint('サロンボードは Muse が投稿します。つなぐのは担当が行います（ID・パスワードはこの画面では預かりません）')) +
       fSelect('sbCat','いつものカテゴリ',SB_CATS, SB_CATS.includes(st.sbCat) ? st.sbCat : 'おすすめスタイル') +
       fArea('sbFoot','末尾に入れる定型文','恵比寿駅 徒歩3分')},
@@ -1660,7 +1660,7 @@ function drawSettings(){
     const chip = g.chip !== undefined ? g.chip : (['shop','time','list'].includes(g.icon.id) ? '' : statusChip(g.icon.id));
     const isOpen = openIds.length ? openIds.includes(g.icon.id) : g.open;
     return `<details class="group" data-id="${g.icon.id}"${isOpen?' open':''} style="--g:${g.icon.g};--c:${g.icon.c}">
-      <summary><span class="gi">${g.icon.svg}</span><span class="gn">${g.icon.name}</span>${chip?`<span class="chip-s${chip==='つながっています'?' ok':''}">${chip}</span>`:''}<span class="chev" aria-hidden="true"></span></summary>
+      <summary><span class="gi">${g.icon.svg}</span><span class="gn">${g.icon.name}</span>${chip?`<span class="chip-s${chip==='接続'?' ok':''}">${chip}</span>`:''}<span class="chev" aria-hidden="true"></span></summary>
       <div class="body">${g.body}</div>
     </details>`;}).join('') + `<button class="save" type="submit">保存する</button>`;
   // テキストエリアの中身（value 属性では入らないもの）
