@@ -580,7 +580,7 @@
     <section class="panel">
       <form class="join" id="join" hidden>
         <div class="f"><label for="joinCode">お店の番号<small class="ex">※6けた</small></label><input id="joinCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
-        <div class="f"><label for="joinStaff">お名前<small class="ex">※例：みさき</small></label><input id="joinStaff" type="text" maxlength="20"></div>
+        <div class="f"><label for="joinStaff">お名前<small class="ex">※例：みさき</small></label><input id="joinStaff" type="text" maxlength="20" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>
         <button class="save" type="submit">この端末を登録</button>
       </form>
       <input id="file" type="file" hidden aria-label="写真を選ぶ">
@@ -1544,9 +1544,9 @@ const sn = id => SNS.find(s=>s.id===id);
 /** 例は欄の中に薄く出さず、ラベルの横に小さい字で（欄の中の例は決められないので・12/13 まなさん）。「※」で始まるものは、そのまま説明として出す */
 const exLabel = (label, ph) => ph ? `${label}<small class="ex">${ph.startsWith('※') ? ph : '※例：' + ph.replace(/^例：/, '')}</small>` : label;
 const fText = (id,label,ph='',type='text',val='') =>
-  `<div class="f"><label for="${id}">${exLabel(label, ph)}</label><input id="${id}" name="${id}" type="${type}" value="${esc(val)}"></div>`;
+  `<div class="f"><label for="${id}">${exLabel(label, ph)}</label><input id="${id}" name="${id}" type="${type}" value="${esc(val)}" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>`;
 const fAt = (id,label,ph) =>
-  `<div class="f"><label for="${id}">${exLabel(label, ph)}</label><div class="at"><input id="${id}" name="${id}" type="text"></div></div>`;
+  `<div class="f"><label for="${id}">${exLabel(label, ph)}</label><div class="at"><input id="${id}" name="${id}" type="text" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div></div>`;
 const fArea = (id,label,ph) =>
   `<div class="f"><label for="${id}">${exLabel(label, ph)}</label><textarea id="${id}" name="${id}"></textarea></div>`;
 const fSelect = (id,label,opts,sel) =>
