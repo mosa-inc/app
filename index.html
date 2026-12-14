@@ -331,13 +331,12 @@
   .menu[hidden]{display:none}
   .sn.off .ic{opacity:.45}
   .sn.off[aria-pressed="true"] .ic{opacity:1}
-  /* まだつないでいない SNS のカード：下書きの上に大きく（12/15） */
-  .plug{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 4px;padding:14px 16px;border:0;border-radius:20px;cursor:pointer;
-    font:inherit;text-align:left;color:#fff;background:var(--g);box-shadow:0 10px 24px -10px rgba(124,104,238,.55),inset 0 1px 0 rgba(255,255,255,.45)}
-  .plug .mini{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.28)}
-  .plug .mini svg,.plug .mini img{width:22px;height:22px}
-  .plug b{display:block;font-size:17px;letter-spacing:.06em}
-  .plug small{display:block;font-size:12px;opacity:.92;margin-top:2px}
+  /* まだつないでいない SNS のカード：保存の上に、軽く「タップして接続」（12/15 まなさん） */
+  .plug{display:flex;align-items:center;justify-content:center;gap:8px;justify-self:center;margin:0 0 2px;padding:7px 14px 7px 8px;
+    border:1px solid rgba(124,104,238,.28);border-radius:999px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:500;color:#6A57D8;
+    background:rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+  .plug .mini{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:var(--g);color:#fff}
+  .plug .mini svg,.plug .mini img{width:14px;height:14px}
 
   /* 下書き：その場で直せる */
   .draft textarea{width:100%;min-height:84px;border:0;background:transparent;resize:vertical;font:inherit;font-size:14.5px;line-height:1.7;outline:none;color:var(--ink)}
@@ -1131,11 +1130,10 @@ function render(){
       ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
       ${imgHtml(key)}
       ${s.id==='ig' && fmtOf(key)==='ストーリーズ' ? `<p class="hint2">文字は写真の中に入れます。リンクはリンクスタンプで付けます</p>` : ''}
-      ${LIVE && !connected(key) && showText(key) ? `<button type="button" class="plug" data-plug="${s.id}" style="--g:${s.g}"><span class="mini" aria-hidden="true">${s.svg}</span><span><b>接続はこちら</b><small>${s.name} とつなぐと、このまま予約できます</small></span></button>` : ''}
       ${drafting.has(key) ? `<div class="drafting" aria-live="polite"><small>文を作っています</small><div class="line"></div><div class="line"></div><div class="line"></div></div>`
         : showText(key) ? formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
       <p class="hint2" data-lh="${key}"${showText(key) && linkHint(key)?'':' hidden'}>${showText(key) ? linkHint(key) : ''}</p>
-      <div class="cfoot"><p class="why" data-why="${key}" hidden></p>${sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
+      <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
     </article>`).join('');
 
   list.querySelectorAll('textarea').forEach(grow);
@@ -1154,7 +1152,7 @@ function paintGo(chosen = targets()){
     const why = drafting.has(t.key) ? '' : whyNot(t);
     const noMedia = !cardMedia[t.key] && !mediaRule(t.key).optional;
     if(b) b.disabled = !!why || drafting.has(t.key) || b.dataset.busy === '1';
-    w.textContent = noMedia ? '' : why.replace(/^[^：]*：/, ''); w.hidden = !w.textContent;
+    w.textContent = noMedia || (LIVE && !connected(t.key)) ? '' : why.replace(/^[^：]*：/, ''); w.hidden = !w.textContent;
   });
   // 同じ時間のときは、一番下の「まとめて保存」1つだけ（保存できるカードを全部）
   const row = $('#allRow'), all = $('#saveAll'), aw = $('#allWhy');
