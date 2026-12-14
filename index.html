@@ -1171,7 +1171,7 @@ function moreHtml(key){
 
 /** 保存ボタンの色（12/15 まなさん）：黒は透明感のある黒、Facebook・Pinterest は白とのグラデーション。ほか（IG・サロンボード）はアイコンの色 */
 const SAVE_BG = { x:'linear-gradient(180deg,rgba(60,60,68,.55),rgba(10,10,14,.72))', th:'linear-gradient(180deg,rgba(60,60,68,.55),rgba(10,10,14,.72))', tt:'linear-gradient(180deg,rgba(60,60,68,.55),rgba(10,10,14,.72))',
-  fb:'linear-gradient(120deg,#F2F7FF 0%,#7FB0FF 48%,#0866FF 100%)', pin:'linear-gradient(120deg,#FFF1F3 0%,#FF6B80 48%,#E60023 100%)' };
+  fb:'linear-gradient(120deg,#CFE2FF 0%,#3D8BFF 30%,#0866FF 65%,#0052D9 100%)', pin:'linear-gradient(120deg,#FFF1F3 0%,#FF6B80 48%,#E60023 100%)' };
 function savedHtml(key, s){
   const v = savedCard[key];
   return `<div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : ''}</div>
