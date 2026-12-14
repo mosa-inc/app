@@ -321,9 +321,9 @@
   .toggle[aria-checked="true"]::after{transform:translateX(26px)}
 
   .save{width:100%;height:60px;margin-top:10px;border-radius:999px;cursor:pointer;font-size:17px;font-weight:700;letter-spacing:.05em;
-    border:1.5px solid color-mix(in srgb,var(--sc,#8E7FD6) 42%,transparent);color:color-mix(in srgb,var(--sc,#8E7FD6) 88%,#1E1A24);position:relative;
-    background:color-mix(in srgb,var(--sc,#8E7FD6) 12%,rgba(255,255,255,.35));   /* その SNS をさりげなく思わせる、ひかえめな色（12/15 まなさん） */
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+    border:1.5px solid rgba(255,255,255,.55);color:#fff;position:relative;text-shadow:0 1px 2px rgba(0,0,0,.18);
+    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),var(--g,linear-gradient(120deg,#9B87F5,#7C68EE));   /* 見てすぐ「インスタの保存」とわかる、その SNS の色（12/15 まなさん） */
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 14px 22px -14px rgba(60,40,90,.55)}
 
   /* ---------- はじめての登録 ---------- */
   .join{display:grid;gap:14px;padding:8px 4px 4px}
@@ -400,11 +400,11 @@
   .allrow .why{justify-self:center}
   .allrow .csave{height:60px;font-size:17.5px}
   .csave{height:54px;border-radius:999px;cursor:pointer;font:inherit;font-size:16.5px;font-weight:700;letter-spacing:.06em;
-    border:1.5px solid color-mix(in srgb,var(--sc,#8E7FD6) 42%,transparent);color:color-mix(in srgb,var(--sc,#8E7FD6) 88%,#1E1A24);position:relative;
-    background:color-mix(in srgb,var(--sc,#8E7FD6) 12%,rgba(255,255,255,.35));   /* その SNS をさりげなく思わせる、ひかえめな色（12/15 まなさん） */
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.7);transition:transform .15s}
+    border:1.5px solid rgba(255,255,255,.55);color:#fff;position:relative;text-shadow:0 1px 2px rgba(0,0,0,.18);
+    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),var(--g,linear-gradient(120deg,#9B87F5,#7C68EE));   /* 見てすぐ「インスタの保存」とわかる、その SNS の色（12/15 まなさん） */
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 12px 20px -14px rgba(60,40,90,.55);transition:transform .15s}
   .csave:active{transform:scale(.98)}
-  .csave:disabled{cursor:default;opacity:.5}   /* まだ押せないときは、少しうすく */
+  .csave:disabled{cursor:default;opacity:.45;box-shadow:none}   /* まだ押せないときは、少しうすく */
   .drafting{padding:6px 2px 2px}
   .drafting small{display:block;font-size:12.5px;font-weight:700;color:var(--fresh-ink);margin-bottom:4px}
   /* 保存ボックス */
