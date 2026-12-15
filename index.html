@@ -1715,9 +1715,9 @@ async function addImages(key, images){
 /** 1枚のカードを保存する（＝その時間に投稿される予約になる） */
 // 保存したカードは、その場所で「保存しました」を見せる（ほかの画面に移らない・12/15 まなさん）
 const savedCard = {};
-function noteSaved(key, label){
+function noteSaved(key, label, postId){
   const m = cardMedia[key], v = vals(key);
-  savedCard[key] = { label, img: m && !m.video ? URL.createObjectURL(m.file) : '', text: (v.title || v.body || '').split('\n')[0] };
+  savedCard[key] = { label, postId, img: m && !m.video ? URL.createObjectURL(m.file) : '', text: (v.title || v.body || '').split('\n')[0] };
 }
 /** カードを描きなおしても、見ている場所がずれないように */
 function keepPlace(key, fn){
@@ -1732,11 +1732,12 @@ async function saveCard(key, btn){
   const clear = () => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); };
   if(!LIVE){
     const v = vals(key), m = cardMedia[key], label = at ? atLabel(at) : '明日 10:00';
-    demoSaved.unshift({ postId: 'D' + Date.now(), status: '予約', label, sns: t.s.id, who: t.who, username: '',
+    const pid = 'D' + Date.now() + Math.random().toString(36).slice(2, 5);
+    demoSaved.unshift({ postId: pid, status: '予約', label, sns: t.s.id, who: t.who, username: '',
       text: (v.title || v.body || '').split('\n')[0], img: m && !m.video ? URL.createObjectURL(m.file) : '', kind: m && m.video ? 'REELS' : 'IMAGE', more: (cardMore[key] || []).map(x => URL.createObjectURL(x.file)),
       full: t.s.id === 'sb' ? (v.body || '') : captionOf(key), title: t.s.id === 'sb' ? (v.title || '') : '', cat: t.s.id === 'sb' ? (v.cat || '') : '' });
     if(btn){ savingFx(btn); await new Promise(r => setTimeout(r, 900)); }   // 見本も「保存中」を見せる
-    noteSaved(key, label); keepPlace(key, render); if(btn) celebrate(key); return;
+    noteSaved(key, label, pid); keepPlace(key, render); if(btn) celebrate(key); return;
   }
   savingFx(btn);
   let ok = false;
@@ -1749,7 +1750,7 @@ async function saveCard(key, btn){
     else im = await addImages(key, images);
     const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
     const out = await api('schedule', { images, habit: habitPlan(), targets: [{ sns: t.s.id, who: t.who, caption, img: 0, imgs: im.imgs, video, at: at ? at.toISOString() : undefined }] });
-    ME = out; noteSaved(key, (out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''); ok = true;
+    ME = { ...ME, ...out }; const sc = (out.scheduled && out.scheduled[0]) || {}; noteSaved(key, sc.label || '', sc.postId); ok = true;
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
   }
@@ -1833,8 +1834,8 @@ $('#saveAll').addEventListener('click', async () => {
       tg.push({ sns: t.s.id, who: t.who, caption, img: im.img, imgs: im.imgs, video, at: syncAt ? syncAt.toISOString() : undefined });
     }
     const out = await api('schedule', { images, habit: habitPlan(), targets: tg });
-    ME = out;
-    keys.forEach((key, i) => noteSaved(key, (out.scheduled && out.scheduled[i] && out.scheduled[i].label) || (out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''));
+    ME = { ...ME, ...out };
+    keys.forEach((key, i) => { const sc = (out.scheduled && (out.scheduled[i] || out.scheduled[0])) || {}; noteSaved(key, sc.label || '', out.scheduled && out.scheduled[i] && out.scheduled[i].postId); });
     toast(`${keys.length}件 保存しました。${(out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''} に投稿します`); done = keys;
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
@@ -1932,23 +1933,27 @@ function cancelPost(cx){
 }
 function closeCancel(){ csheet.classList.remove('on'); csheet.setAttribute('aria-hidden', 'true'); cancelId = null; }
 csheet.addEventListener('click', e => { if(e.target.closest('[data-cclose]')) closeCancel(); });
-$('#cYes').addEventListener('click', async () => {
-  const id = cancelId, yes = $('#cYes'); if(!id || yes.disabled) return;
-  yes.disabled = true; yes.classList.add('saving'); yes.innerHTML = '<span class="dots">取り消し中</span>';
-  // 一覧の行もすぐにうすくして、押したことがわかるように
-  box.querySelectorAll(`[data-open="${CSS.escape(id)}"]`).forEach(li => li.classList.add('going'));
-  try{
-    if(!LIVE){ await new Promise(r => setTimeout(r, 500)); demoSaved = demoSaved.filter(p => p.postId !== id); }
-    else ME = await api('cancel', { postId: id });
-    closeCancel(); closePost();
-    box.querySelectorAll(`[data-open="${CSS.escape(id)}"]`).forEach(li => li.classList.add('gone'));
-    setTimeout(() => { drawBox(); paintBadge(); }, 320);
-    toast('取り消しました');
-  }catch(err){
-    box.querySelectorAll('.going').forEach(li => li.classList.remove('going'));
-    yes.disabled = false; yes.classList.remove('saving'); yes.textContent = '取り消す';
-    toast(err.message);
-  }
+/** 取り消した予約を作ったカード（入力欄）を、空にもどす（12/16 まなさん） */
+function resetCardOf(postId){
+  const key = Object.keys(savedCard).find(k => savedCard[k].postId === postId); if(!key) return;
+  if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url);
+  delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); delete savedCard[key];
+  keepPlace(key, render);
+}
+// 「取り消す」を押したら、すぐ一覧から消して入力欄も空にもどす。受付係へはうしろで送り、だめだったら元にもどして知らせる（12/16 まなさん：速く）
+$('#cYes').addEventListener('click', () => {
+  const id = cancelId; if(!id) return;
+  const before = LIVE ? ME.posts : demoSaved;
+  closeCancel(); closePost();
+  box.querySelectorAll(`[data-open="${CSS.escape(id)}"]`).forEach(li => li.classList.add('gone'));
+  if(LIVE) ME = { ...ME, posts: (ME.posts || []).filter(p => p.postId !== id) };
+  else demoSaved = demoSaved.filter(p => p.postId !== id);
+  resetCardOf(id);
+  setTimeout(() => { drawBox(); paintBadge(); }, 300);
+  toast('取り消しました');
+  if(!LIVE) return;
+  api('cancel', { postId: id }).then(out => { ME = { ...ME, ...out }; if(box.classList.contains('open')) drawBox(); paintBadge(); })
+    .catch(err => { ME = { ...ME, posts: before }; drawBox(); paintBadge(); toast(`取り消せませんでした：${err.message}`); });
 });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && csheet.classList.contains('on')){ e.stopImmediatePropagation(); closeCancel(); } }, true);
 pv.addEventListener('click', e => {
@@ -2020,7 +2025,7 @@ async function saveOrder(ids){
     const ps = ids.map(id => demoSaved.find(p => p.postId === id)), slots = ps.map(p => [p.at, p.label]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     ps.forEach((p, i) => { [p.at, p.label] = slots[i]; }); toast('順番を入れかえました'); return;
   }
-  try{ ME = await api('reorder', { ids }); toast('順番を入れかえました'); }
+  try{ ME = { ...ME, ...(await api('reorder', { ids })) }; toast('順番を入れかえました'); }
   catch(err){ toast(err.message); }
   drawBox(); paintBadge();
 }
@@ -2212,7 +2217,7 @@ $('#setForm').addEventListener('click', async e=>{
   const cx = e.target.closest('[data-cancel]');
   if(cx){
     if(cx.dataset.confirm !== 'yes'){ cx.dataset.confirm='yes'; cx.textContent = 'もう一度で取り消し'; return; }
-    try{ ME = await api('cancel', { postId: cx.dataset.cancel }); toast('取り消しました'); drawSettings(); render(); }
+    try{ ME = { ...ME, ...(await api('cancel', { postId: cx.dataset.cancel })) }; toast('取り消しました'); drawSettings(); render(); }
     catch(err){ toast(err.message); }
     return;
   }
