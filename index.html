@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FBF8F6">
 <title>投稿する</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
@@ -610,6 +612,9 @@
   .unlink{height:44px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;color:#8C8189;background:rgba(255,255,255,.7);border:1.5px solid var(--edge)}
 
   .foot{display:flex;justify-content:center;gap:22px;margin-top:22px}
+  /* サービスのロゴ（12/15 まなさん）：登録画面はまん中に大きく、初期設定はいちばん下に小さく */
+  .brand{display:block;width:min(58%,220px);height:auto;margin:6px auto 10px;user-select:none;-webkit-user-drag:none}
+  .footlogo{display:block;width:78px;height:auto;margin:30px auto 0;opacity:.8;user-select:none;-webkit-user-drag:none}
   .foot a{font-size:12.5px;color:#8C8189;text-decoration:none}
 </style>
 </head>
@@ -628,6 +633,7 @@
 
     <section class="panel">
       <form class="join" id="join" hidden>
+        <img class="brand" src="logo.webp" alt="MOSA" draggable="false">
         <div class="f"><label for="joinCode">お店の番号<small class="ex">※6けた</small></label><input id="joinCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
         <div class="f"><label for="joinStaff">お名前<small class="ex">※ご自分のお名前</small></label><input id="joinStaff" type="text" maxlength="20" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>
         <button class="save" type="submit">この端末を登録</button>
@@ -699,6 +705,7 @@
         <button class="close" type="button" id="closeBtn" aria-label="とじる">×</button>
       </div>
       <form id="setForm" autocomplete="off"></form>
+      <img class="footlogo" src="logo.webp" alt="MOSA" draggable="false">
       <nav class="foot"><a href="privacy.html">プライバシーポリシー</a><a href="data-deletion.html">データの削除</a></nav>
     </div>
   </aside>
