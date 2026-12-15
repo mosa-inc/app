@@ -216,12 +216,12 @@
     -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
   .toast.on{transform:translate(-50%,0)}
 
-  /* 上へ戻るボタン（いつも右下）＋押すと花火（12/15 まなさん） */
+  /* 上へ戻るボタン（いつも右下）＝ロケット。押すと打ち上がる（12/15 まなさん） */
   .totop{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:15;width:50px;height:50px;border-radius:50%;cursor:pointer;
     display:grid;place-items:center;color:#6A4BE8;border:1.5px solid rgba(255,255,255,.8);
     background:linear-gradient(160deg,rgba(255,255,255,.75),rgba(255,255,255,.4));-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 22px -10px rgba(90,60,160,.55);transition:transform .2s,bottom .25s}
-  .totop svg{width:22px;height:22px}
+  .totop svg{width:28px;height:28px;overflow:visible}
   .totop:active{transform:scale(.9)}
   body:has(.dock.on) .totop{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px)}
   .fw{position:fixed;inset:0;z-index:70;pointer-events:none;width:100vw;height:100vh}
@@ -703,7 +703,7 @@
     </div>
   </aside>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <button class="totop" id="toTop" type="button" aria-label="いちばん上へ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+  <button class="totop" id="toTop" type="button" aria-label="いちばん上へ"><svg class="rocket" viewBox="0 0 24 24" stroke="#6A4BE8" stroke-width="1.4" stroke-linejoin="round"><path d="M8.2 11.6 5 15.2l.5 2.6 2.9-2.1z" fill="#FF8FB1"/><path d="M15.8 11.6 19 15.2l-.5 2.6-2.9-2.1z" fill="#FF8FB1"/><path d="M12 2.4c3.4 2.5 4.5 6.6 3.9 12.3H8.1C7.5 9 8.6 4.9 12 2.4z" fill="#fff"/><circle cx="12" cy="9" r="1.9" fill="#8FD3FF"/><path d="M10.1 14.7h3.8l-.6 2.1h-2.6z" fill="#6A4BE8"/></svg></button>
 
 <script src="config.js"></script>
 <script>
@@ -1951,7 +1951,7 @@ async function load(){
   try{ ME = await api('me'); paintMe(); render(); }
   catch(err){ if(err.message !== 'not_registered') toast('読みこめませんでした：' + err.message); }
 }
-/* 上へ戻るボタン：押すと「↑」が打ち上げ花火のように火花のしっぽを引いて上へ飛んでいく（広がらない・12/15 まなさん） */
+/* 上へ戻るボタン：押すとロケットが火を噴いて、色とりどりの火花のしっぽを引いて上へ飛んでいく（広がらない・12/15 まなさん） */
 function launchArrow(btn){
   const svg = btn.querySelector('svg');
   if(matchMedia('(prefers-reduced-motion: reduce)').matches || btn.dataset.fly) return;
@@ -1962,10 +1962,11 @@ function launchArrow(btn){
   cv.width = W * dpr; cv.height = H * dpr; document.body.appendChild(cv);
   const c = cv.getContext('2d'); c.scale(dpr, dpr);
   const fly = svg.cloneNode(true);
-  fly.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:71;pointer-events:none;color:#6A4BE8;filter:drop-shadow(0 0 6px rgba(124,104,238,.9)) drop-shadow(0 0 12px rgba(255,255,255,.9))`;
+  fly.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:71;pointer-events:none;filter:drop-shadow(0 0 5px rgba(124,104,238,.7)) drop-shadow(0 0 10px rgba(255,255,255,.9))`;
   document.body.appendChild(fly); svg.style.opacity = '0';
   const COLORS = ['#FF3D77','#FF9F1C','#FFD60A','#2EC4B6','#1E9BFF','#6A4BE8','#B04BFF','#FF4FD8'];
   const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, yEnd = -40, sparks = [], t0 = performance.now(), DUR = 900;
+  const nz = r.height * .3;                                  // ロケットのおしり（火の出口）
   let x = x0, y = y0, done = false;
   (function step(now){
     const t = Math.min(1, ((now || performance.now()) - t0) / DUR);
@@ -1974,7 +1975,7 @@ function launchArrow(btn){
     if(!done){
       for(let k = 0; k < 5; k++){                               // しっぽの火花（下へこぼれて消える）
         const f = Math.random();
-        sparks.push({ x: x + (nx - x) * f + (Math.random() - .5) * 4, y: y + (ny - y) * f + 6,
+        sparks.push({ x: x + (nx - x) * f + (Math.random() - .5) * 4, y: y + (ny - y) * f + nz,
           vx: (Math.random() - .5) * 1.4, vy: 1 + Math.random() * 2.2, life: 1, d: .02 + Math.random() * .025,
           r: 1 + Math.random() * 1.8, col: COLORS[(Math.random() * COLORS.length) | 0] });
       }
@@ -1983,6 +1984,13 @@ function launchArrow(btn){
       if(t >= 1){ done = true; fly.remove(); }
     }
     c.clearRect(0, 0, W, H);
+    if(!done){                                                  // おしりから噴く火（ゆらゆら）
+      const fx = x, fy = y + nz - 2, L = r.height * (.45 + Math.random() * .25) * (.7 + .6 * Math.min(1, t * 3)), w = r.width * .13;
+      const g = c.createLinearGradient(0, fy, 0, fy + L);
+      g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.3, 'rgba(255,214,10,.95)'); g.addColorStop(.75, 'rgba(255,120,40,.7)'); g.addColorStop(1, 'rgba(255,61,119,0)');
+      c.globalAlpha = 1; c.shadowColor = '#FF9F1C'; c.shadowBlur = 12; c.fillStyle = g;
+      c.beginPath(); c.moveTo(fx - w, fy); c.quadraticCurveTo(fx - w * .9, fy + L * .55, fx, fy + L); c.quadraticCurveTo(fx + w * .9, fy + L * .55, fx + w, fy); c.closePath(); c.fill();
+    }
     let live = !done;
     for(const p of sparks){
       if(p.life <= 0) continue;
