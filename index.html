@@ -178,6 +178,14 @@
     background:linear-gradient(180deg, rgba(255,255,255,.75), rgba(244,237,239,.55));border:1.5px solid var(--edge);
     box-shadow:0 18px 26px -16px rgba(70,60,90,.4)}
   .draft .hd{display:flex;margin-bottom:10px}
+  /* 同じ SNS のカードは横に並ぶ。右へすべらせると次のカード（12/15 まなさん：続けて何件も予約） */
+  .lane{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -12px 12px;padding:0 12px 14px;scroll-padding:0 12px}
+  .lane::-webkit-scrollbar{display:none}
+  .lane > .draft{flex:0 0 100%;min-width:0;margin-bottom:0;scroll-snap-align:start;position:relative}
+  .lane.many > .draft{flex-basis:calc(100% - 26px)}
+  .ldots{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
+  .ldots i{width:5px;height:5px;border-radius:50%;background:rgba(124,104,238,.22)}
+  .ldots i.on{width:14px;border-radius:999px;background:rgba(124,104,238,.7)}
   .draft .mini{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--g)}
   .draft .mini svg{width:16px;height:16px}
   .line{height:11px;border-radius:6px;margin:8px 0;
@@ -442,6 +450,25 @@
   .bx li:last-child{border-bottom:0}
   .bx li[data-open]{cursor:pointer;border-radius:16px;transition:background .2s}
   .bx li[data-open]:active{background:rgba(124,104,238,.07)}
+  /* 保存ボックスは SNS ごと（12/15 まなさん）：上のアイコンで SNS を選ぶ */
+  .bxsns{display:flex;gap:12px;margin:14px 2px 2px;overflow-x:auto;scrollbar-width:none;padding:6px 4px 8px}
+  .bxsns::-webkit-scrollbar{display:none}
+  .bxsns button{flex:none;position:relative;width:46px;height:46px;border-radius:15px;border:0;padding:0;cursor:pointer;display:grid;place-items:center;color:#fff;
+    background:var(--g);opacity:.42;filter:saturate(.6);transition:opacity .25s,filter .25s,transform .35s cubic-bezier(.3,1.5,.5,1),box-shadow .25s}
+  .bxsns button svg{width:22px;height:22px}
+  .bxsns button img{width:100%;height:100%;border-radius:15px}
+  .bxsns button[aria-pressed="true"]{opacity:1;filter:none;transform:translateY(-2px);box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px rgba(124,104,238,.55),0 10px 18px -8px rgba(60,40,90,.5)}
+  .bxsns button i{position:absolute;right:-5px;top:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#fff;color:#5B4BC4;font-style:normal;font-size:11px;font-weight:700;line-height:19px;box-shadow:0 2px 6px rgba(60,40,90,.25)}
+  .bxsns[hidden]{display:none}
+  .bxacc{list-style:none;margin:14px 2px 0;font-size:12.5px;font-weight:700;color:#8C8189}
+  .bxhint{margin:6px 2px 0;font-size:12px;color:#A69CA6}
+  .bxhint[hidden]{display:none}
+  /* 長押しで並べかえ */
+  .bx li[data-move]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+  .bx li[data-move] img{-webkit-user-drag:none;pointer-events:none}
+  .bx li.lift{position:relative;z-index:3;background:rgba(255,255,255,.92);border-radius:18px;border-bottom-color:transparent;
+    box-shadow:0 18px 30px -12px rgba(60,40,90,.45),0 0 0 1.5px rgba(124,104,238,.35);transform:scale(1.03);transition:none}
+  .bx.sorting li:not(.lift){transition:transform .22s cubic-bezier(.2,.8,.3,1)}
   /* 予定の中身（タップでふわっと出る） */
   .pv{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;align-items:end;justify-items:center}
   .pv.on{pointer-events:auto}
@@ -729,6 +756,8 @@
         <button class="close" type="button" id="boxClose" aria-label="とじる">×</button>
       </div>
       <div class="seg" role="group" aria-label="見るもの"><button type="button" data-btab="wait" aria-pressed="true">まだ</button><button type="button" data-btab="done" aria-pressed="false">投稿済み</button></div>
+      <div class="bxsns" id="boxSns" role="group" aria-label="SNS"></div>
+      <p class="bxhint" id="boxHint" hidden>長押しして動かすと、投稿の順番を入れかえられます</p>
       <ul class="bx" id="boxList"></ul>
     </div>
   </aside>
@@ -799,7 +828,7 @@ let demoSaved = [];                  // 見本の画面で「保存」したも�
  *  rec：タグのおすすめの数（こえても予約はできる。知らせるだけ）／total：本文とタグを合わせて数える */
 const IG_FMT = ['フィード','リール','ストーリーズ'];
 const fmt = JSON.parse(store.get('igFmt') || '{}');          // Instagram の形（カードごと）
-const fmtOf = key => snsOf(key)==='ig' ? (fmt[key] || 'フィード') : '';
+const fmtOf = key => snsOf(key)==='ig' ? (fmt[key] || fmt[baseKey(key)] || 'フィード') : '';
 function formsFor(key){
   const id = snsOf(key);
   if(id==='ig'){
@@ -910,9 +939,12 @@ async function api(action, data={}){
   return out;
 }
 
-const connected = key => !LIVE || !!(ME && ME.connected && ME.connected[key]);
+// カードの名前：'ig:shop' が1枚目、右へすべらせた2枚目からは 'ig:shop#2'・'ig:shop#3'…（12/15 まなさん：続けて何件も予約）
+const baseKey = key => String(key).split('#')[0];
+const accOf = key => (ME && ME.connected && ME.connected[baseKey(key)]) || null;
+const connected = key => !LIVE || !!accOf(key);
 const snsOf = key => key.split(':')[0];
-const styleOf = key => (ME && ME.connected && ME.connected[key] && ME.connected[key].style) || null;
+const styleOf = key => (accOf(key) && accOf(key).style) || null;
 /** その SNS でつながっているアカウント（見本ではお店の分だけ） */
 const accountsOf = id => LIVE ? ['shop','me'].filter(w => connected(id+':'+w)) : ['shop'];
 const snsOn = id => accountsOf(id).length > 0;
@@ -1044,7 +1076,7 @@ function draftFor(key){
   const lines = [];
   if(id==='ig'){
     // その人の書き方（これまでの投稿から学んだもの）。少なければお店の書き方を借りる
-    const who = key.split(':')[1];
+    const who = baseKey(key).split(':')[1];
     const own = styleOf(key), shopStyle = styleOf(id+':shop');
     const sy = own && own.count >= 3 ? own : (shopStyle && shopStyle.count >= 3 ? shopStyle : null);
     const staff = (ME && ME.staff) || '';
@@ -1094,7 +1126,7 @@ const showText = key => !!cardMedia[key] || textOnly.has(key);
 function vals(key){
   if(captions[key]) return captions[key];
   const id = snsOf(key), st = (ME && ME.settings) || {}, shop = (ME && ME.shop) || (LIVE ? '' : DEMO_SHOP);
-  const b = draftFor('ig:' + (key.split(':')[1] || 'shop')), plain = b.body.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+$/gm, '');
+  const b = draftFor('ig:' + (baseKey(key).split(':')[1] || 'shop')), plain = b.body.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+$/gm, '');
   const tagList = (b.tags || '').split(/\s+/).filter(Boolean);
   const url = st.bookUrl || '';
   const lines = b.body.split('\n');
@@ -1124,7 +1156,7 @@ const pickEmpty = d => d.pick && !(d.pick() || []).length;
 
 /** 今まで使った＃（学んだタグ・お店のいつものタグ・よく伸びるタグ）。タップで選べるようにする */
 function usedTags(key){
-  const id = snsOf(key), who = key.split(':')[1] || 'shop', st = (ME && ME.settings) || {};
+  const id = snsOf(key), who = baseKey(key).split(':')[1] || 'shop', st = (ME && ME.settings) || {};
   const pick = k => LIVE ? styleOf(k) : (k==='ig:shop' || k==='ig:me' ? DEMO_LEARN : null);
   const own = pick('ig:' + who), shop = pick('ig:shop');
   const split = t => (t || '').split(/\s+/).filter(x => x.startsWith('#'));
@@ -1229,12 +1261,22 @@ const SAVE_BG = { x:'linear-gradient(180deg,rgba(60,60,68,.55),rgba(10,10,14,.72
   fb:'linear-gradient(120deg,#CFE2FF 0%,#3D8BFF 30%,#0866FF 65%,#0052D9 100%)', pin:'linear-gradient(120deg,#FFF1F3 0%,#FF6B80 48%,#E60023 100%)' };
 function savedHtml(key, s){
   const v = savedCard[key];
-  return `<div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : ''}</div>
+  return `<div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && accOf(key) ? `<small>@${esc(accOf(key).username)}</small>` : ''}</div>
     <div class="donebox">${v.img ? `<img src="${v.img}" alt="">` : ''}<div><b>保存しました</b><small>${esc(v.label ? v.label + ' に投稿します' : '予約に入りました')}</small>${v.text ? `<p>${esc(v.text)}</p>` : ''}</div></div>
-    <div class="cfoot"><button type="button" class="nophoto" data-openbox>保存ボックスで見る</button><button type="button" class="csave" data-again="${key}">続けてつくる</button></div>`;
+    <div class="cfoot"><button type="button" class="nophoto" data-openbox>保存ボックスで見る</button><button type="button" class="csave" data-again="${key}">次をつくる</button></div>`;
 }
+/** 1つの SNS（アカウント）のカードの並び：入っているカード＋右にいつも空のカードが1枚 */
+function laneKeys(base){
+  const used = [cardMedia, savedCard, cardAt].flatMap(o => Object.keys(o)).concat([...textOnly, ...drafting])
+    .filter(k => baseKey(k) === base).map(k => +(k.split('#')[1] || 1));
+  const n = (used.length ? Math.max(...used) : 0) + 1;
+  return Array.from({ length: n }, (_, i) => i ? `${base}#${i + 1}` : base);
+}
+/** いま画面にあるカード全部（保存・まとめて保存で使う） */
+const allCards = () => targets().flatMap(t => laneKeys(t.key).map(key => ({ ...t, key })));
 function render(){
-  const chosen = targets();
+  const lanesAt = {}; list.querySelectorAll('[data-lane]').forEach(l => { lanesAt[l.dataset.lane] = l.scrollLeft; });   // 横の位置を覚えておく
+  const chosen = allCards(), lanes = targets();
   drawAccounts();
   drafts.classList.toggle('on', chosen.length>0);
   $('#syncRow').hidden = chosen.length===0;
@@ -1243,9 +1285,16 @@ function render(){
     ? `<small>同じ時間で投稿</small><b>${syncAt ? atLabel(syncAt) : 'おまかせ'}</b>`
     : `<b>同じ時間で投稿</b><small>タップで日にちと時間を決める</small>`}</span>`;
   $('#syncOff').hidden = !sync;
-  list.innerHTML = chosen.map(({key,s})=>`
-    <article class="draft" data-card="${key}" style="--g:${s.g};--sg:${SAVE_BG[s.id] || s.g}">${savedCard[key] ? savedHtml(key, s) : `
-      <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && ME && ME.connected[key] ? `<small>@${esc(ME.connected[key].username)}</small>` : LIVE ? `<small>未接続</small>` : ''}
+  list.innerHTML = lanes.map(t => { const ks = laneKeys(t.key);
+    return `<div class="lane${ks.length > 1 ? ' many' : ''}" data-lane="${t.key}">${ks.map(key => cardHtml(key, t.s, ks)).join('')}</div>`; }).join('');
+  list.querySelectorAll('[data-lane]').forEach(l => { if(lanesAt[l.dataset.lane]) l.scrollLeft = lanesAt[l.dataset.lane]; });
+  afterRender(chosen);
+}
+function cardHtml(key, s, ks){
+  const i = ks.indexOf(key), dots = ks.length > 1 ? `<span class="ldots" aria-label="${i + 1}件目／${ks.length}件">${ks.map((_, j) => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+  return `
+    <article class="draft" data-card="${key}" style="--g:${s.g};--sg:${SAVE_BG[s.id] || s.g}">${dots}${savedCard[key] ? savedHtml(key, s) : `
+      <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && accOf(key) ? `<small>@${esc(accOf(key).username)}</small>` : LIVE ? `<small>未接続</small>` : ''}
         ${chipHtml(`data-time="${key}"${sync?' disabled':''}`, atOf(key))}</div>
       ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
       ${imgHtml(key)}
@@ -1255,7 +1304,9 @@ function render(){
         : showText(key) ? formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
       <p class="hint2" data-lh="${key}"${showText(key) && linkHint(key)?'':' hidden'}>${showText(key) ? linkHint(key) : ''}</p>
       <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
-    `}</article>`).join('');
+    `}</article>`;
+}
+function afterRender(chosen){
 
   list.querySelectorAll('textarea').forEach(grow);
   // よこに流れる選択肢は、選んでいるものが見えるところまで送っておく
@@ -1267,7 +1318,7 @@ function render(){
 /** 文の長さに合わせて欄をのばす（全部見えるように） */
 function grow(ta){ ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
 /** カードごとの「保存」：保存できないときは、ボタンの上に理由を1つ（写真がまだのときは、ボタンが薄いだけ） */
-function paintGo(chosen = targets()){
+function paintGo(chosen = allCards()){
   chosen.forEach(t => {
     const b = list.querySelector(`[data-save="${t.key}"]`), w = list.querySelector(`[data-why="${t.key}"]`); if(!w) return;
     const why = drafting.has(t.key) ? '' : whyNot(t);
@@ -1279,7 +1330,7 @@ function paintGo(chosen = targets()){
   const row = $('#allRow'), all = $('#saveAll'), aw = $('#allWhy');
   row.hidden = !(sync && chosen.length);
   if(row.hidden) return;
-  const ready = readyKeys(chosen), rest = chosen.length - ready.length;
+  const ready = readyKeys(chosen), rest = chosen.filter(t => !savedCard[t.key] && (cardMedia[t.key] || textOnly.has(t.key))).length - ready.length;
   if(all.dataset.busy !== '1'){ all.textContent = ready.length ? `まとめて保存（${ready.length}件）` : 'まとめて保存'; all.disabled = !ready.length; }
   aw.textContent = ready.length && rest ? `${rest}件は、まだ保存できないので残ります` : ''; aw.hidden = !aw.textContent;
 }
@@ -1612,7 +1663,7 @@ function keepPlace(key, fn){
   if(el2 && y !== null) window.scrollBy(0, el2.getBoundingClientRect().top - y);
 }
 async function saveCard(key, btn){
-  const t = targets().find(x => x.key === key); if(!t || whyNot(t)) return;
+  const t = allCards().find(x => x.key === key); if(!t || whyNot(t)) return;
   const at = atOf(key);
   const clear = () => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); };
   if(!LIVE){
@@ -1640,12 +1691,16 @@ async function saveCard(key, btn){
   paintMe(); keepPlace(key, render);
 }
 list.addEventListener('click', e => {
-  const ag = e.target.closest('[data-again]'); if(ag){ delete savedCard[ag.dataset.again]; keepPlace(ag.dataset.again, render); return; }
+  const ag = e.target.closest('[data-again]');
+  if(ag){ const lane = ag.closest('[data-lane]'), last = lane && lane.lastElementChild;
+    if(last && last !== ag.closest('.draft')) lane.scrollTo({ left: last.offsetLeft - lane.offsetLeft - 12, behavior: 'smooth' });
+    else { delete savedCard[ag.dataset.again]; keepPlace(ag.dataset.again, render); }
+    return; }
   if(e.target.closest('[data-openbox]')){ boxBtn.click(); return; }
   const b = e.target.closest('[data-save]'); if(b && !b.disabled) saveCard(b.dataset.save, b);
 });
 /** いま保存できるカード（写真・文がそろっている） */
-const readyKeys = (chosen = targets()) => chosen.filter(t => !savedCard[t.key] && !drafting.has(t.key) && !whyNot(t)).map(t => t.key);
+const readyKeys = (chosen = allCards()) => chosen.filter(t => !savedCard[t.key] && !drafting.has(t.key) && !whyNot(t)).map(t => t.key);
 /** 同じ時間のとき：保存できるカードを1回でまとめて保存する（それぞれの SNS の予約になる） */
 $('#saveAll').addEventListener('click', async () => {
   const btn = $('#saveAll'), keys = readyKeys(); if(!keys.length) return;
@@ -1654,7 +1709,7 @@ $('#saveAll').addEventListener('click', async () => {
   try{
     const images = [], tg = [];
     for(const key of keys){
-      const t = targets().find(x => x.key === key), m = cardMedia[key];
+      const t = allCards().find(x => x.key === key), m = cardMedia[key];
       const reel = t.s.id==='ig' && fmtOf(key)==='リール' && m && m.video;
       let video, im = {};
       if(reel) video = await sendVideo(m.file, p => { btn.textContent = `動画を送っています ${p}%`; });
@@ -1684,13 +1739,29 @@ function paintBadge(){
   const n = savedList().filter(p => !isDone(p)).length, b = $('#boxBadge');
   b.textContent = n; b.hidden = !n;
 }
+let boxSns = null;   // 保存ボックスで見ている SNS（12/15 まなさん：SNS ごとに分ける）
+const tOf = p => p.at ? new Date(p.at).getTime() : 0;
 function drawBox(){
   box.querySelectorAll('[data-btab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.btab === boxTab));
-  const ps = savedList().filter(p => boxTab === 'done' ? isDone(p) : !isDone(p));
+  const all = savedList().filter(p => boxTab === 'done' ? isDone(p) : !isDone(p));
+  const have = SNS.filter(s => savedList().some(p => p.sns === s.id));
+  if(!have.some(s => s.id === boxSns)) boxSns = (have.find(s => all.some(p => p.sns === s.id)) || have[0] || {}).id || null;
+  $('#boxSns').hidden = have.length < 2;
+  $('#boxSns').innerHTML = have.map(s => { const n = savedList().filter(p => p.sns === s.id && !isDone(p)).length;
+    return `<button type="button" data-bsns="${s.id}" aria-pressed="${s.id === boxSns}" aria-label="${s.name}" style="--g:${s.g}">${s.svg}${n ? `<i>${n}</i>` : ''}</button>`; }).join('');
+  let ps = all.filter(p => !boxSns || p.sns === boxSns);
+  // まだのものは、先に投稿するものが上（並べかえと同じ向き）。アカウントごとにまとめる
+  if(boxTab !== 'done') ps = ps.slice().sort((a, b) => (a.who === b.who ? 0 : a.who === 'shop' ? -1 : 1) || tOf(a) - tOf(b));
+  const accs = [...new Set(ps.map(p => p.who))];
+  const movable = p => boxTab !== 'done' && p.status === '予約';
+  $('#boxHint').hidden = !(boxTab !== 'done' && accs.some(w => ps.filter(p => p.who === w && movable(p)).length > 1));
+  let lastWho = null;
   $('#boxList').innerHTML = ps.length ? ps.map(p => {
+    const head = accs.length > 1 && p.who !== lastWho ? `<li class="bxacc">${p.username ? '@' + esc(p.username) : p.who === 'shop' ? 'お店' : '自分'}</li>` : '';
+    lastWho = p.who;
     const s = sn(p.sns) || {}, cls = p.status==='投稿済み' ? 'done' : p.status==='要確認' ? 'check' : '';
     const thumb = p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : (s.svg || '');
-    return `<li data-open="${esc(p.postId)}"><span class="th" style="--g:${s.g||'var(--pill)'}">${thumb}${p.img ? `<span class="mini">${s.svg||''}</span>` : ''}</span>
+    return head + `<li data-open="${esc(p.postId)}"${movable(p) ? ` data-move="${esc(p.who)}"` : ''}><span class="th" style="--g:${s.g||'var(--pill)'}">${thumb}${p.img ? `<span class="mini">${s.svg||''}</span>` : ''}</span>
       <span class="t1">${esc(p.text || s.name || '')}</span>
       <span class="st ${cls}">${esc(STATUS_JA[p.status] || p.status)}</span>
       <span class="t2">${esc(p.label)}${p.username ? `　@${esc(p.username)}` : ''}${p.kind==='REELS' ? '　リール' : ''}${p.error ? `<span class="err">　${esc(p.error)}</span>` : ''}</span>
@@ -1743,9 +1814,73 @@ pv.addEventListener('click', e => {
 });
 box.addEventListener('click', e => {
   const tb = e.target.closest('[data-btab]'); if(tb){ boxTab = tb.dataset.btab; drawBox(); return; }
+  const bs = e.target.closest('[data-bsns]'); if(bs){ boxSns = bs.dataset.bsns; drawBox(); return; }
+  if(Date.now() < dragQuiet) return;   // 並べかえた直後のタップは、中身を開かない
   const cx = e.target.closest('[data-cancel]'); if(cx) return cancelPost(cx);
   const li = e.target.closest('[data-open]'); if(li && !e.target.closest('a')) openPost(li.dataset.open);
 });
+
+// ---------- 長押しで投稿の順番を入れかえる（12/15 まなさん）----------
+// 時間の枠はそのまま、中身だけが入れかわる（いちばん上＝いちばん先に投稿）。同じ SNS・同じアカウントの中だけ。
+let drag = null, dragQuiet = 0;
+const boxList = $('#boxList');
+boxList.addEventListener('pointerdown', e => {
+  const li = e.target.closest('li[data-move]'); if(!li || e.button > 0 || e.target.closest('button,a')) return;
+  const x0 = e.clientX, y0 = e.clientY;
+  const timer = setTimeout(() => startDrag(li, y0, e.pointerId), 420);
+  const stop = ev => { if(ev.type === 'pointermove' && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return; clearTimeout(timer); off(); };
+  const off = () => { removeEventListener('pointermove', stop); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
+  addEventListener('pointermove', stop); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+});
+function startDrag(li, y, pid){
+  const lane = [...boxList.querySelectorAll(`li[data-move="${li.dataset.move}"]`)];
+  if(lane.length < 2) return;
+  drag = { li, lane, y0: y, idx: lane.indexOf(li), to: lane.indexOf(li), h: li.getBoundingClientRect().height, tops: lane.map(x => x.getBoundingClientRect().top), labels: lane.map(x => x.querySelector('.t2').innerHTML) };
+  li.classList.add('lift'); boxList.classList.add('sorting');
+  if(navigator.vibrate) navigator.vibrate(12);
+  try{ li.setPointerCapture(pid); }catch(e){}
+}
+boxList.addEventListener('pointermove', e => {
+  if(!drag) return;
+  const { li, lane, idx, tops, h } = drag;
+  const lo = tops[0] - tops[idx], hi = tops[tops.length - 1] - tops[idx];
+  const dy = Math.max(lo - 10, Math.min(hi + 10, e.clientY - drag.y0));
+  li.style.transform = `translateY(${dy}px) scale(1.03)`;
+  const mid = tops[idx] + dy + h / 2;   // 動かしている行のまん中
+  let to = idx;
+  for(let i = idx + 1; i < tops.length; i++) if(mid > tops[i] + h / 2) to = i;
+  for(let i = idx - 1; i >= 0; i--) if(mid < tops[i] + h / 2) to = i;
+  if(to !== drag.to){ drag.to = to; if(navigator.vibrate) navigator.vibrate(6); }
+  lane.forEach((x, i) => { if(x === li) return;
+    const shift = idx < to && i > idx && i <= to ? -(tops[i] - tops[i - 1]) : idx > to && i < idx && i >= to ? (tops[i + 1] - tops[i]) : 0;
+    x.style.transform = shift ? `translateY(${shift}px)` : ''; });
+});
+document.addEventListener('touchmove', e => { if(drag) e.preventDefault(); }, { passive:false });   // 動かしているあいだは画面をすべらせない
+function endDrag(){
+  if(!drag) return;
+  const { li, lane, idx, to, labels } = drag; drag = null; dragQuiet = Date.now() + 400;
+  boxList.classList.remove('sorting'); li.classList.remove('lift');
+  lane.forEach(x => x.style.transform = '');
+  if(to === idx) return;
+  const order = lane.slice(); order.splice(idx, 1); order.splice(to, 0, li);
+  // 時間の枠はそのまま：並べた順に、上から時間を入れなおして見せる
+  const anchor = lane[0].previousSibling;
+  order.forEach((x, i) => { x.querySelector('.t2').innerHTML = labels[i]; });
+  let ref = anchor ? anchor.nextSibling : boxList.firstChild;
+  order.forEach(x => { boxList.insertBefore(x, ref); ref = x.nextSibling; });
+  saveOrder(order.map(x => x.dataset.open));
+}
+boxList.addEventListener('pointerup', endDrag);
+boxList.addEventListener('pointercancel', endDrag);
+async function saveOrder(ids){
+  if(!LIVE){
+    const ps = ids.map(id => demoSaved.find(p => p.postId === id)), slots = ps.map(p => [p.at, p.label]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    ps.forEach((p, i) => { [p.at, p.label] = slots[i]; }); toast('順番を入れかえました'); return;
+  }
+  try{ ME = await api('reorder', { ids }); toast('順番を入れかえました'); }
+  catch(err){ toast(err.message); }
+  drawBox(); paintBadge();
+}
 
 // ---------- 初期設定 ----------
 const STORE_ICON = {id:'shop', name:'お店', c:'#7C68EE', g:'linear-gradient(135deg,#AE82EF,#7C68EE)',
