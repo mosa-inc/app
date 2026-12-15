@@ -543,6 +543,19 @@
   .hin input{flex:1;min-width:0;height:48px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(124,104,238,.28);background:rgba(255,255,255,.7);font:inherit;font-size:16px;color:var(--ink)}
   .hin button{flex:none;height:48px;padding:0 18px;border-radius:999px;border:0;background:rgba(124,104,238,.14);color:#5B4BC4;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
   .hsheet .tagpick{max-height:30vh;overflow:auto}
+  /* お店の切りかえ（12/15 まなさん：Agu と Wolly のように、いくつかのお店に投稿する人） */
+  header.me .names{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  header.me .names .sw{align-self:center;width:9px;height:9px;margin-left:-8px;border-right:1.6px solid #B3A8B2;border-bottom:1.6px solid #B3A8B2;transform:translateY(-2px) rotate(45deg)}
+  .is-join header.me .names .sw{display:none}
+  .shoplist{display:grid;gap:8px}
+  .shoplist button{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 18px;border-radius:20px;border:1.5px solid rgba(124,104,238,.16);background:rgba(255,255,255,.66);font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
+  .shoplist button b{flex:1;min-width:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .shoplist button small{flex:none;font-size:13px;color:#8C8189}
+  .shoplist button[aria-current="true"]{background:#7C68EE;border-color:#7C68EE;color:#fff;box-shadow:0 10px 20px -10px rgba(124,104,238,.8)}
+  .shoplist button[aria-current="true"] small{color:rgba(255,255,255,.85)}
+  .shopadd{height:48px;border-radius:999px;border:0;background:rgba(124,104,238,.12);color:#5B4BC4;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+  .joinback{display:block;margin:4px auto 0;padding:6px 12px;border:0;background:none;font:inherit;font-size:14px;color:#8C8189;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .joinback[hidden]{display:none}
   .hok{height:52px}
   /* カードの＃の欄：タップで板が開く */
   .tagbox{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;text-align:left}
@@ -627,7 +640,7 @@
 
   <main class="wrap" id="app">
     <header class="me">
-      <div class="names"><span id="shopName"></span><span id="staffName"></span></div>
+      <div class="names" id="names" role="button" tabindex="0" aria-label="お店を切りかえる"><span id="shopName"></span><span id="staffName"></span><i class="sw" aria-hidden="true"></i></div>
       <button class="menu hbtn" type="button" id="boxBtn" aria-label="保存ボックスをひらく" aria-expanded="false" aria-controls="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5l2.2-7.1A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.4L20 13.5"/><path d="M4 13.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4.5h-4.5a3.5 3.5 0 0 1-7 0z"/></svg><span class="badge" id="boxBadge" hidden></span></button>
       <button class="menu" type="button" id="menuBtn" aria-label="初期設定をひらく" aria-expanded="false" aria-controls="settings"><i></i><i></i><i></i></button>
     </header>
@@ -638,6 +651,7 @@
         <div class="f"><label for="joinCode">お店の番号<small class="ex">※6けた</small></label><input id="joinCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
         <div class="f"><label for="joinStaff">お名前<small class="ex">※ご自分のお名前</small></label><input id="joinStaff" type="text" maxlength="20" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>
         <button class="save" type="submit">この端末を登録</button>
+        <button class="joinback" type="button" id="joinBack" hidden>もどる</button>
       </form>
       <input id="file" type="file" hidden aria-label="写真を選ぶ">
 
@@ -657,6 +671,15 @@
     </section>
   </main>
 
+
+  <!-- お店を切りかえる板（右上の店名をタップ・12/15 まなさん） -->
+  <div class="tsheet hsheet" id="ssheet" aria-hidden="true">
+    <div class="tback" data-sclose></div>
+    <div class="tcard" role="dialog" aria-label="お店を切りかえる">
+      <div class="shoplist" id="shopList"></div>
+      <button type="button" class="shopadd" id="shopAdd">＋ ほかのお店を登録</button>
+    </div>
+  </div>
 
   <!-- ＃を足す板（ふわっと・半透明）：自分で書く＋今まで使った＃から選ぶ（12/15 まなさん） -->
   <div class="tsheet hsheet" id="hsheet" aria-hidden="true">
@@ -867,7 +890,7 @@ async function api(action, data={}){
     body: JSON.stringify({ action, token: store.get('deviceToken'), ...data }) });
   const out = await res.json();
   if(!out.ok){
-    if(out.error === 'not_registered'){ store.del('deviceToken'); store.del('meCache'); showJoin(); }
+    if(out.error === 'not_registered'){ store.del(meKey()); store.del('meCache'); forgetShop(store.get('deviceToken')); store.del('deviceToken'); showJoin(); }
     throw new Error(out.error || 'エラー');
   }
   return out;
@@ -1921,6 +1944,7 @@ $('#setForm').addEventListener('submit', async e=>{
 function showJoin(){
   app.classList.add('is-join');
   $('#join').hidden = false;
+  $('#joinBack').hidden = !store.get('deviceToken');   // ほかのお店を足すときは「もどる」
   $('#shopName').textContent = 'はじめに、この端末を登録します';
   $('#staffName').textContent = '';
   menuBtn.hidden = true; boxBtn.hidden = true;
@@ -1934,8 +1958,8 @@ $('#join').addEventListener('submit', async e=>{
     const out = await res.json();
     if(!out.ok) throw new Error(out.error);
     store.set('deviceToken', out.token);
-    app.classList.remove('is-join'); $('#join').hidden = true; menuBtn.hidden = false; boxBtn.hidden = false;
-    await load();
+    location.reload();   // 新しいお店で開きなおす（前のお店の書きかけは残さない）
+    return;
     toast('登録しました。次からは開くだけで使えます');
   }catch(err){ toast(err.message); }
   btn.disabled = false;
@@ -1943,7 +1967,7 @@ $('#join').addEventListener('submit', async e=>{
 
 function paintMe(){
   if(!ME) return;
-  if(LIVE) store.set('meCache', JSON.stringify(ME));   // 次に開いたとき、すぐ出せるように（12/15）
+  if(LIVE){ store.set(meKey(), JSON.stringify(ME)); rememberShop(); }   // 次に開いたとき、すぐ出せるように（12/15）
   $('#shopName').textContent = ME.shop;
   $('#staffName').textContent = ME.staff;
   drawIcons();
@@ -1953,12 +1977,42 @@ async function load(){
   if(!LIVE){ $('#shopName').textContent = DEMO_SHOP; $('#staffName').textContent = 'みさき'; drawIcons(); render(); return; }
   if(!store.get('deviceToken')){ showJoin(); return; }
   // 前に開いたときの中身をすぐ出し、新しい中身が届いたら入れかえる（見本の店名が出ない・待たない・12/15）
-  let cached = null; try{ cached = JSON.parse(store.get('meCache') || 'null'); }catch(e){ cached = null; }
+  let cached = null; try{ cached = JSON.parse(store.get(meKey()) || store.get('meCache') || 'null'); }catch(e){ cached = null; }
   if(cached){ ME = cached; paintMe(); render(); }
   else { $('#shopName').textContent = ''; $('#staffName').textContent = ''; }
   try{ ME = await api('me'); paintMe(); render(); }
   catch(err){ if(err.message !== 'not_registered') toast('読みこめませんでした：' + err.message); }
 }
+// ---------- お店の切りかえ（12/15 まなさん）----------
+// 登録したお店ごとに合鍵（deviceToken）を覚えておき、右上の店名から切りかえる。開いている中身もお店ごとに覚える。
+const meKey = () => 'meCache_' + (store.get('deviceToken') || '');
+const myShops = () => { try{ return JSON.parse(store.get('shops') || '[]'); }catch(e){ return []; } };
+function rememberShop(){
+  const t = store.get('deviceToken'); if(!t || !ME) return;
+  const l = myShops().filter(x => x.t !== t); l.push({ t, shop: ME.shop, staff: ME.staff });
+  store.set('shops', JSON.stringify(l));
+}
+function forgetShop(t){ if(t) store.set('shops', JSON.stringify(myShops().filter(x => x.t !== t))); }
+const ssheet = $('#ssheet');
+function openShops(){
+  if(!LIVE || app.classList.contains('is-join')) return;
+  rememberShop();
+  const cur = store.get('deviceToken');
+  $('#shopList').innerHTML = myShops().map(x => `<button type="button" data-shop="${esc(x.t)}" aria-current="${x.t === cur}"><b>${esc(x.shop)}</b><small>${esc(x.staff)}</small></button>`).join('');
+  ssheet.classList.add('on'); ssheet.setAttribute('aria-hidden','false');
+}
+function closeShops(){ ssheet.classList.remove('on'); ssheet.setAttribute('aria-hidden','true'); }
+$('#names').addEventListener('click', openShops);
+$('#names').addEventListener('keydown', e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openShops(); } });
+ssheet.addEventListener('click', e=>{
+  if(e.target.closest('[data-sclose]')) return closeShops();
+  const b = e.target.closest('[data-shop]'); if(!b) return;
+  if(b.dataset.shop === store.get('deviceToken')) return closeShops();
+  store.set('deviceToken', b.dataset.shop); location.reload();
+});
+$('#shopAdd').addEventListener('click', ()=>{ closeShops(); $('#joinCode').value = ''; $('#joinStaff').value = (ME && ME.staff) || ''; showJoin(); scrollTo(0, 0); });
+$('#joinBack').addEventListener('click', ()=>location.reload());
+
 /* 上へ戻るボタン：押すとロケットが火を噴いて、色とりどりの火花のしっぽを引いて上へ飛んでいく（広がらない・12/15 まなさん） */
 function launchArrow(btn){
   const svg = btn.querySelector('.rocket');
