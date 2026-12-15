@@ -449,6 +449,9 @@
   .csave.saving::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:220% 100%;animation:shine 1.1s linear infinite}
   .csave .dots::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:dots 1.2s steps(4) infinite}
   @keyframes dots{0%{content:""}25%{content:"・"}50%{content:"・・"}75%{content:"・・・"}}
+  .csave.done{opacity:1 !important;cursor:default;box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 12px 20px -14px rgba(60,40,90,.55)}
+  .csave.done.pop{animation:donepop .5s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes donepop{0%{transform:scale(.94)}60%{transform:scale(1.04)}100%{transform:none}}
   .fw{position:fixed;inset:0;width:100vw;height:100vh;z-index:90;pointer-events:none;transition:opacity .5s}
   .csave:disabled{cursor:default;opacity:.45;box-shadow:none}   /* まだ押せないときは、少しうすく */
   .drafting{padding:6px 2px 2px}
@@ -1354,7 +1357,7 @@ function render(){
 function cardHtml(key, s, ks){
   const i = ks.indexOf(key), dots = ks.length > 1 ? `<span class="ldots" aria-label="${i + 1}件目／${ks.length}件">${ks.map((_, j) => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
   return `
-    <article class="draft" data-card="${key}" style="--g:${s.g};--sg:${SAVE_BG[s.id] || s.g}">${dots}${savedCard[key] ? savedHtml(key, s) : `
+    <article class="draft" data-card="${key}" style="--g:${s.g};--sg:${SAVE_BG[s.id] || s.g}">${dots}${`
       <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && accOf(key) ? `<small>@${esc(accOf(key).username)}</small>` : LIVE ? `<small>未接続</small>` : ''}
         ${chipHtml(`data-time="${key}"${sync?' disabled':''}`, atOf(key))}</div>
       ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
@@ -1364,7 +1367,7 @@ function cardHtml(key, s, ks){
       ${drafting.has(key) ? `<div class="drafting" aria-live="polite"><small>文を作っています</small><div class="line"></div><div class="line"></div><div class="line"></div></div>`
         : showText(key) ? formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
       <p class="hint2" data-lh="${key}"${showText(key) && linkHint(key)?'':' hidden'}>${showText(key) ? linkHint(key) : ''}</p>
-      <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
+      <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${savedCard[key] ? `<button type="button" class="csave done" disabled>保存完了</button>` : sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
     `}</article>`;
 }
 function afterRender(chosen){
@@ -1733,7 +1736,7 @@ async function saveCard(key, btn){
       text: (v.title || v.body || '').split('\n')[0], img: m && !m.video ? URL.createObjectURL(m.file) : '', kind: m && m.video ? 'REELS' : 'IMAGE', more: (cardMore[key] || []).map(x => URL.createObjectURL(x.file)),
       full: t.s.id === 'sb' ? (v.body || '') : captionOf(key), title: t.s.id === 'sb' ? (v.title || '') : '', cat: t.s.id === 'sb' ? (v.cat || '') : '' });
     if(btn){ savingFx(btn); await new Promise(r => setTimeout(r, 900)); }   // 見本も「保存中」を見せる
-    noteSaved(key, label); clear(); keepPlace(key, render); if(btn) celebrate(key); return;
+    noteSaved(key, label); keepPlace(key, render); if(btn) celebrate(key); return;
   }
   savingFx(btn);
   let ok = false;
@@ -1746,7 +1749,7 @@ async function saveCard(key, btn){
     else im = await addImages(key, images);
     const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
     const out = await api('schedule', { images, habit: habitPlan(), targets: [{ sns: t.s.id, who: t.who, caption, img: 0, imgs: im.imgs, video, at: at ? at.toISOString() : undefined }] });
-    ME = out; noteSaved(key, (out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''); clear(); ok = true;
+    ME = out; noteSaved(key, (out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''); ok = true;
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
   }
@@ -1758,11 +1761,11 @@ async function saveCard(key, btn){
 function savingFx(btn){ btn.dataset.busy = '1'; btn.disabled = true; btn.classList.add('saving'); btn.innerHTML = '<span class="dots">保存中</span>'; }
 /** 保存できたら：花火を上げて、右の次のカードへすべる（花火は動いているあいだも余韻も見える・12/16 まなさん） */
 function celebrate(key){
-  const card = list.querySelector(`[data-card="${key}"]`);
-  const r = card ? card.getBoundingClientRect() : { left: 0, width: innerWidth, top: innerHeight * .3, height: 200 };
-  fireworks(r.left + r.width / 2, Math.min(innerHeight * .42, Math.max(innerHeight * .22, r.top + 140)));   // 画面の上のほう、見えるところで開く
-  const lane = card && card.closest('[data-lane]'), next = card && card.nextElementSibling;
-  if(lane && next) setTimeout(() => lane.scrollTo({ left: next.offsetLeft - lane.offsetLeft - 12, behavior: 'smooth' }), 650);
+  const b = list.querySelector(`[data-card="${key}"] .csave.done`) || $('#saveAll');
+  if(!b) return;
+  b.classList.add('pop');
+  const r = b.getBoundingClientRect();
+  fireworks(r.left + r.width / 2, r.top + r.height / 2);   // 「保存完了」のボタンのところで、その場で開く（画面は動かさない）
 }
 /** 花火（canvas・約2.4秒・画面の上に重ねるだけで、さわれる） */
 function fireworks(cx, cy){
@@ -1772,12 +1775,12 @@ function fireworks(cx, cy){
   const g = cv.getContext('2d'); g.scale(dpr, dpr);
   const COLORS = ['#FF7A8A','#FFB86B','#FFE27A','#7FE0C2','#7CC8FF','#9B87F5','#F78FD8'];
   const parts = [], rockets = [];
-  // 下から3発、少しずつずらして打ち上げる
-  [[0, 0], [-.28, 260], [.28, 520]].forEach(([dx, delay]) => rockets.push({ x: cx + dx * Math.min(innerWidth, 460), y: innerHeight + 10,
-    ty: cy + (Math.random() - .5) * 60 - (dx ? 30 : 0), t0: delay, c: COLORS[(Math.random() * COLORS.length) | 0], done: false }));
+  // ボタンのところから、すこしだけ上がって3発（真ん中・左・右）
+  [[0, 0, 70], [-.3, 220, 50], [.3, 420, 56]].forEach(([dx, delay, up]) => rockets.push({ x: cx + dx * Math.min(innerWidth, 420), y: cy,
+    ty: cy - up, t0: delay, c: COLORS[(Math.random() * COLORS.length) | 0], done: false }));
   const burst = (x, y) => {
-    const n = 46;
-    for(let i = 0; i < n; i++){ const a = i / n * Math.PI * 2 + Math.random() * .1, v = 2.2 + Math.random() * 2.6;
+    const n = 40;
+    for(let i = 0; i < n; i++){ const a = i / n * Math.PI * 2 + Math.random() * .1, v = 1.6 + Math.random() * 2.2;
       parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c: COLORS[(Math.random() * COLORS.length) | 0], tw: Math.random() < .3 }); }
   };
   const start = performance.now();
@@ -1787,7 +1790,7 @@ function fireworks(cx, cy){
     g.globalCompositeOperation = 'lighter';
     rockets.forEach(k => {
       if(k.done || t < k.t0) return;
-      const p = Math.min(1, (t - k.t0) / 520), e = 1 - Math.pow(1 - p, 3), y = k.y + (k.ty - k.y) * e;
+      const p = Math.min(1, (t - k.t0) / 300), e = 1 - Math.pow(1 - p, 3), y = k.y + (k.ty - k.y) * e;
       g.fillStyle = k.c; g.beginPath(); g.arc(k.x, y, 2.4, 0, 7); g.fill();
       if(p >= 1){ k.done = true; burst(k.x, k.ty); }
     });
@@ -1832,7 +1835,6 @@ $('#saveAll').addEventListener('click', async () => {
     const out = await api('schedule', { images, habit: habitPlan(), targets: tg });
     ME = out;
     keys.forEach((key, i) => noteSaved(key, (out.scheduled && out.scheduled[i] && out.scheduled[i].label) || (out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''));
-    keys.forEach(key => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); });
     toast(`${keys.length}件 保存しました。${(out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''} に投稿します`); done = keys;
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
