@@ -214,7 +214,7 @@
   @keyframes accIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .go:disabled{background:linear-gradient(180deg,#fff,var(--pill));color:var(--ink-soft);cursor:default}
 
-  .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);z-index:30;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;
+  .toast{position:fixed;left:50%;top:max(18px,calc(env(safe-area-inset-top) + 10px));transform:translate(-50%,-140%);z-index:30;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;
     background:rgba(244,237,239,.9);border:1.5px solid var(--edge);box-shadow:var(--drop-shadow);
     -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
   .toast.on{transform:translate(-50%,0)}
@@ -336,7 +336,21 @@
     border:1.5px solid rgba(255,255,255,.55);color:#fff;position:relative;text-shadow:0 1px 2px rgba(0,0,0,.18);
     background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),var(--sg,var(--g,linear-gradient(120deg,#9B87F5,#7C68EE)));   /* 見てすぐ「インスタの保存」とわかる、その SNS の色（12/15 まなさん） */
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 14px 22px -14px rgba(60,40,90,.55)}
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 14px 22px -14px rgba(60,40,90,.55);
+    transition:transform .45s cubic-bezier(.3,1.5,.5,1),box-shadow .35s,filter .3s;-webkit-tap-highlight-color:transparent}
+  /* さわるとふわっと浮き、押すと沈む（12/15 まなさん） */
+  @media (hover:hover){ .save:hover:not(:disabled){transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 20px 28px -14px rgba(60,40,90,.6)} }
+  .save:active:not(:disabled),.save.press{transform:scale(.96) translateY(1px);transition-duration:.12s;box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 8px 14px -10px rgba(60,40,90,.5)}
+  /* 保存しているあいだ・保存できたとき */
+  .save.busy{filter:saturate(.8) brightness(1.04);cursor:default}
+  .save.busy::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%) -150% 0/200% 100% no-repeat;animation:saveShine 1.1s ease-in-out infinite}
+  @keyframes saveShine{to{background-position:250% 0}}
+  .save.done{animation:savePop .6s cubic-bezier(.3,1.5,.5,1)}
+  .save.done::before{content:'';position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 0 rgba(124,104,238,.55);animation:saveRing .9s ease-out forwards}
+  @keyframes savePop{0%{transform:scale(.96)}55%{transform:scale(1.04)}100%{transform:none}}
+  @keyframes saveRing{to{box-shadow:0 0 0 16px rgba(124,104,238,0)}}
+  @media (prefers-reduced-motion:reduce){ .save,.save.done,.save.done::before,.save.busy::after{animation:none;transition:none} }
 
   /* ---------- はじめての登録 ---------- */
   .join{display:grid;gap:14px;padding:8px 4px 4px}
@@ -1935,10 +1949,24 @@ $('#setForm').addEventListener('click', async e=>{
 $('#setForm').addEventListener('submit', async e=>{
   e.preventDefault();
   const pw = document.getElementById('sbPw'); if(pw) pw.value = '';   // パスワードはどこにも送らない
-  if(!LIVE){ toast('保存しました（見本なので、まだ送っていません）'); return; }
-  try{ ME = await api('saveSettings', { settings: readSettings() }); paintMe(); render(); toast('保存しました'); }
-  catch(err){ toast(err.message); }
+  const btn = e.target.querySelector('button.save');
+  if(btn && btn.classList.contains('busy')) return;
+  if(!LIVE){ saveFx(btn, 'done'); toast('保存しました（見本なので、まだ送っていません）'); return; }
+  saveFx(btn, 'busy');
+  try{ ME = await api('saveSettings', { settings: readSettings() }); paintMe(); render(); saveFx($('#setForm button.save'), 'done'); toast('保存しました'); }
+  catch(err){ saveFx($('#setForm button.save'), ''); toast(err.message); }
 });
+/* 保存ボタンの手ごたえ（12/15 まなさん）：押すと沈む → 保存中は光が流れる → 済んだら「✓ 保存しました」でぽんと跳ねて、光の輪が広がる */
+function saveFx(btn, st){
+  if(!btn) return;
+  if(!btn.dataset.label) btn.dataset.label = btn.textContent;
+  clearTimeout(btn._fx); btn.classList.remove('busy', 'done');
+  if(st === 'busy'){ btn.classList.add('busy'); btn.textContent = '保存しています…'; return; }
+  if(st === 'done'){ void btn.offsetWidth; btn.classList.add('done'); btn.textContent = '✓ 保存しました';
+    btn._fx = setTimeout(()=>{ btn.classList.remove('done'); btn.textContent = btn.dataset.label; }, 1800); return; }
+  btn.textContent = btn.dataset.label;
+}
+document.addEventListener('touchstart', ()=>{}, { passive:true });   // iPhone でも押したときの沈みが出るように
 
 // ---------- はじめての登録・開いたとき ----------
 function showJoin(){
