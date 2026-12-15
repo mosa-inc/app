@@ -642,7 +642,7 @@
   .foot{display:flex;justify-content:center;gap:22px;margin-top:22px}
   /* サービスのロゴ（12/15 まなさん）：登録画面はまん中に大きく、初期設定はいちばん下に小さく */
   .brand{display:block;width:min(58%,220px);height:auto;margin:6px auto 10px;user-select:none;-webkit-user-drag:none}
-  .footlogo{display:block;width:78px;height:auto;margin:30px auto 0;opacity:.8;user-select:none;-webkit-user-drag:none}
+  .footlogo{display:block;width:124px;height:auto;margin:34px auto 4px;user-select:none;-webkit-user-drag:none;filter:saturate(1.35) contrast(1.08) drop-shadow(0 6px 14px rgba(90,110,230,.28))}   /* はっきり目立つように（12/15 まなさん） */
   .foot a{font-size:12.5px;color:#8C8189;text-decoration:none}
 </style>
 </head>
@@ -1875,7 +1875,7 @@ function drawSettings(){
     return `<details class="group" data-id="${g.icon.id}"${isOpen?' open':''} style="--g:${g.icon.g};--c:${g.icon.c}">
       <summary><span class="gi">${g.icon.svg}</span><span class="gn">${g.icon.name}</span>${chip?`<span class="chip-s${chip==='接続'?' ok':''}">${chip}</span>`:''}<span class="chev" aria-hidden="true"></span></summary>
       <div class="body">${g.body}</div>
-    </details>`;}).join('') + `<button class="save" type="submit">保存する</button>`;
+    </details>`;}).join('') + `<button class="save" type="submit">保存</button>`;
   // テキストエリアの中身（value 属性では入らないもの）
   ['always','igTags'].forEach(k=>{ const el = document.getElementById(k); if(el && st[k]) el.value = st[k]; });
 }
