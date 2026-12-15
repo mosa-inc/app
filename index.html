@@ -1999,6 +1999,20 @@ $('#toTop').addEventListener('click', e => {
   launchArrow(e.currentTarget);
   scrollTo({ top:0, behavior:'smooth' });
 });
+/* 新しい版が出ていたら、開いたとき・戻ってきたときに自動で切りかえる（12/15 まなさん）
+   スマホは前の版を最大10分おぼえているので、サーバーの「最後に直した時刻」とくらべる */
+async function checkNewVersion(){
+  try{
+    const res = await fetch(location.pathname + '?check=' + Date.now(), { method:'HEAD', cache:'no-store' });
+    const srv = Date.parse(res.headers.get('last-modified') || ''), mine = Date.parse(document.lastModified);
+    if(!srv || !mine || srv <= mine + 1000) return;
+    if(sessionStorage.getItem('reloadedFor') === String(srv)) return;   // 同じ版で何度もくり返さない
+    sessionStorage.setItem('reloadedFor', String(srv));
+    location.replace(location.pathname + '?v=' + srv + location.hash);
+  }catch(e){}
+}
+checkNewVersion();
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') checkNewVersion(); });
 load();
 </script>
 </body>
