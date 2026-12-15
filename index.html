@@ -1951,53 +1951,52 @@ async function load(){
   try{ ME = await api('me'); paintMe(); render(); }
   catch(err){ if(err.message !== 'not_registered') toast('読みこめませんでした：' + err.message); }
 }
-/* 上へ戻るボタン：押すと、いろんな色の流れ星が空を横切って、上へ（12/15 まなさん） */
-function shootingStars(){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+/* 上へ戻るボタン：押すと「↑」が打ち上げ花火のように火花のしっぽを引いて上へ飛んでいく（広がらない・12/15 まなさん） */
+function launchArrow(btn){
+  const svg = btn.querySelector('svg');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches || btn.dataset.fly) return;
+  btn.dataset.fly = '1';
+  const r = svg.getBoundingClientRect(), W = innerWidth, H = innerHeight;
   const cv = document.createElement('canvas'); cv.className = 'fw';
-  const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  const dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; document.body.appendChild(cv);
   const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  const fly = svg.cloneNode(true);
+  fly.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:71;pointer-events:none;color:#6A4BE8;filter:drop-shadow(0 0 6px rgba(124,104,238,.9)) drop-shadow(0 0 12px rgba(255,255,255,.9))`;
+  document.body.appendChild(fly); svg.style.opacity = '0';
   const COLORS = ['#FF3D77','#FF9F1C','#FFD60A','#2EC4B6','#1E9BFF','#6A4BE8','#B04BFF','#FF4FD8'];
-  const N = W < 600 ? 6 : 8, stars = [], dust = [];
-  for(let i = 0; i < N; i++){
-    const ang = Math.PI * (0.78 + Math.random() * 0.08);          // 右上 → 左下へ、ななめに
-    const sp = (W < 600 ? 11 : 16) * (0.8 + Math.random() * 0.5);
-    stars.push({ x: W * (0.35 + Math.random() * 0.8), y: -40 - Math.random() * H * 0.25,
-      vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, len: 90 + Math.random() * 110,
-      w: 2 + Math.random() * 1.6, col: COLORS[i % COLORS.length], delay: i * 90 + Math.random() * 120, trail: [] });
-  }
-  const t0 = performance.now();
+  const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, yEnd = -40, sparks = [], t0 = performance.now(), DUR = 900;
+  let x = x0, y = y0, done = false;
   (function step(now){
-    const t = (now || performance.now()) - t0;
-    c.clearRect(0, 0, W, H);
-    let live = false;
-    for(const st of stars){
-      if(t < st.delay){ live = true; continue; }
-      if(st.x > -st.len && st.y < H + st.len){
-        live = true; st.x += st.vx; st.y += st.vy;
-        if(Math.random() < .5) dust.push({ x: st.x, y: st.y, vx: (Math.random() - .5) * .6, vy: Math.random() * .6, life: 1, col: st.col, r: .8 + Math.random() * 1.4 });
-        // しっぽ：頭ほど明るく、うしろへ細く消える
-        const m = Math.hypot(st.vx, st.vy), tx = st.x - st.vx / m * st.len, ty = st.y - st.vy / m * st.len;
-        const g = c.createLinearGradient(st.x, st.y, tx, ty);
-        g.addColorStop(0, '#fff'); g.addColorStop(.12, st.col); g.addColorStop(1, 'rgba(255,255,255,0)');
-        c.globalAlpha = 1; c.strokeStyle = g; c.lineWidth = st.w; c.lineCap = 'round';
-        c.shadowColor = st.col; c.shadowBlur = 14;
-        c.beginPath(); c.moveTo(tx, ty); c.lineTo(st.x, st.y); c.stroke();
-        c.beginPath(); c.fillStyle = '#fff'; c.arc(st.x, st.y, st.w * 1.3, 0, Math.PI * 2); c.fill();
+    const t = Math.min(1, ((now || performance.now()) - t0) / DUR);
+    const e = t * t * (1.6 - 0.6 * t);                       // ゆっくり出て、ぐんと加速
+    const ny = y0 + (yEnd - y0) * e, nx = x0 + Math.sin(t * 9) * 3 * (1 - t);   // ほんの少し揺れながら
+    if(!done){
+      for(let k = 0; k < 5; k++){                               // しっぽの火花（下へこぼれて消える）
+        const f = Math.random();
+        sparks.push({ x: x + (nx - x) * f + (Math.random() - .5) * 4, y: y + (ny - y) * f + 6,
+          vx: (Math.random() - .5) * 1.4, vy: 1 + Math.random() * 2.2, life: 1, d: .02 + Math.random() * .025,
+          r: 1 + Math.random() * 1.8, col: COLORS[(Math.random() * COLORS.length) | 0] });
       }
+      x = nx; y = ny;
+      fly.style.transform = `translate(${x - x0}px,${y - y0}px)`;
+      if(t >= 1){ done = true; fly.remove(); }
     }
-    for(const d of dust){
-      if(d.life <= 0) continue;
-      live = true; d.x += d.vx; d.y += d.vy; d.life -= .025;
-      c.globalAlpha = Math.max(0, d.life) * (.5 + Math.random() * .5); c.fillStyle = d.col; c.shadowColor = d.col; c.shadowBlur = 8;
-      c.beginPath(); c.arc(d.x, d.y, d.r, 0, Math.PI * 2); c.fill();
+    c.clearRect(0, 0, W, H);
+    let live = !done;
+    for(const p of sparks){
+      if(p.life <= 0) continue;
+      live = true; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life -= p.d;
+      c.globalAlpha = Math.max(0, p.life) * (.55 + Math.random() * .45);
+      c.fillStyle = p.col; c.shadowColor = p.col; c.shadowBlur = 8;
+      c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill();
     }
-    if(live && t < 4000) requestAnimationFrame(step); else cv.remove();
+    if(live) requestAnimationFrame(step);
+    else { cv.remove(); delete btn.dataset.fly; svg.style.transition = 'opacity .35s'; svg.style.opacity = '1'; }
   })();
 }
 $('#toTop').addEventListener('click', e => {
-  shootingStars();
+  launchArrow(e.currentTarget);
   scrollTo({ top:0, behavior:'smooth' });
 });
 load();
