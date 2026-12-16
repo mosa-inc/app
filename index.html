@@ -1437,7 +1437,7 @@ function cardHtml(key, s, ks){
       ${drafting.has(key) ? `<div class="drafting" aria-live="polite"><small>文を作っています</small><div class="line"></div><div class="line"></div><div class="line"></div></div>`
         : showText(key) ? aiRowHtml(key) + formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
       <p class="hint2" data-lh="${key}"${showText(key) && linkHint(key)?'':' hidden'}>${showText(key) ? linkHint(key) : ''}</p>
-      <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${savedCard[key] ? `<button type="button" class="csave done" disabled>保存完了</button>` : sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
+      <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${savedCard[key] ? `<button type="button" class="csave done" data-save="${key}" disabled>保存完了</button>` : sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
     `}</article>`;
 }
 function afterRender(chosen){
@@ -1457,7 +1457,12 @@ function paintGo(chosen = allCards()){
     const b = list.querySelector(`[data-save="${t.key}"]`), w = list.querySelector(`[data-why="${t.key}"]`); if(!w) return;
     const why = drafting.has(t.key) ? '' : whyNot(t);
     const noMedia = !cardMedia[t.key] && !textOnly.has(t.key);
-    if(b) b.disabled = !!why || drafting.has(t.key) || b.dataset.busy === '1';
+    if(b && savedCard[t.key] && b.dataset.busy !== '1'){
+      const dirty = isDirty(t.key);
+      b.classList.toggle('done', !dirty); b.textContent = dirty ? '変更を保存' : '保存完了';
+      b.disabled = !dirty || !!why || drafting.has(t.key);
+    }
+    else if(b) b.disabled = !!why || drafting.has(t.key) || b.dataset.busy === '1';
     w.textContent = noMedia || (LIVE && !connected(t.key)) ? '' : why.replace(/^[^：]*：/, ''); w.hidden = !w.textContent;
   });
   // 同じ時間のときは、一番下の「まとめて保存」1つだけ（保存できるカードを全部）
@@ -1787,8 +1792,13 @@ async function addImages(key, images){
 const savedCard = {};
 function noteSaved(key, label, postId){
   const m = cardMedia[key], v = vals(key);
-  savedCard[key] = { label, postId, img: m && !m.video ? URL.createObjectURL(m.file) : '', text: (v.title || v.body || '').split('\n')[0] };
+  savedCard[key] = { label, postId, img: m && !m.video ? URL.createObjectURL(m.file) : '', text: (v.title || v.body || '').split('\n')[0],
+    snap: snapOf(key), media: mediaSig(key) };
 }
+/** 保存したあとに直したか（12/16 まなさん：保存したあとも書き換えられるように） */
+const mediaSig = key => [cardMedia[key] ? cardMedia[key].url : '', ...(cardMore[key] || []).map(x => x.url), fmtOf(key)].join('|');
+const snapOf = key => { const a = atOf(key); return JSON.stringify([vals(key), a ? +a : 0, mediaSig(key)]); };
+const isDirty = key => !!savedCard[key] && savedCard[key].snap !== snapOf(key);
 /** カードを描きなおしても、見ている場所がずれないように */
 function keepPlace(key, fn){
   const el = list.querySelector(`[data-card="${key}"]`), y = el ? el.getBoundingClientRect().top : null;
@@ -1799,10 +1809,12 @@ function keepPlace(key, fn){
 async function saveCard(key, btn){
   const t = allCards().find(x => x.key === key); if(!t || whyNot(t)) return;
   const at = atOf(key);
+  const prev = savedCard[key], same = prev && prev.media === mediaSig(key);   // 書き換え：写真がそのままなら送りなおさない
   const clear = () => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); };
   if(!LIVE){
     const v = vals(key), m = cardMedia[key], label = at ? atLabel(at) : '明日 10:00';
-    const pid = 'D' + Date.now() + Math.random().toString(36).slice(2, 5);
+    const pid = prev ? prev.postId : 'D' + Date.now() + Math.random().toString(36).slice(2, 5);
+    if(prev) demoSaved = demoSaved.filter(p => p.postId !== pid);
     demoSaved.unshift({ postId: pid, status: '予約', label, sns: t.s.id, who: t.who, username: '',
       text: (v.title || v.body || '').split('\n')[0], img: m && !m.video ? URL.createObjectURL(m.file) : '', kind: m && m.video ? 'REELS' : 'IMAGE', more: (cardMore[key] || []).map(x => URL.createObjectURL(x.file)),
       full: t.s.id === 'sb' ? (v.body || '') : captionOf(key), title: t.s.id === 'sb' ? (v.title || '') : '', cat: t.s.id === 'sb' ? (v.cat || '') : '' });
@@ -1816,10 +1828,12 @@ async function saveCard(key, btn){
     const reel = t.s.id==='ig' && fmtOf(key)==='リール' && m && m.video;
     const images = [];
     let video, im = {};
-    if(reel) video = await sendVideo(m.file, p => { btn.textContent = `動画を送っています ${p}%`; });
+    if(same){ /* 写真・動画はそのまま */ }
+    else if(reel) video = await sendVideo(m.file, p => { btn.textContent = `動画を送っています ${p}%`; });
     else im = await addImages(key, images);
     const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
-    writeSeq++; const out = await api('schedule', { images, habit: habitPlan(), targets: [{ sns: t.s.id, who: t.who, caption, img: 0, imgs: im.imgs, video, at: at ? at.toISOString() : undefined }] });
+    writeSeq++; const out = await api('schedule', { images, habit: habitPlan(), replace: prev ? prev.postId : undefined,
+      targets: [{ sns: t.s.id, who: t.who, caption, img: 0, imgs: im.imgs, video, keep: same || undefined, at: at ? at.toISOString() : undefined }] });
     ME = { ...ME, ...out }; const sc = (out.scheduled && out.scheduled[0]) || {}; noteSaved(key, sc.label || '', sc.postId); ok = true;
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
