@@ -705,8 +705,13 @@
 
   .foot{display:flex;justify-content:center;gap:22px;margin-top:22px}
   /* サービスのロゴ（12/15 まなさん）：登録画面はまん中に大きく、初期設定はいちばん下に小さく */
-  .brand{display:block;width:min(58%,220px);height:auto;margin:6px auto 10px;user-select:none;-webkit-user-drag:none}
-  .footlogo{display:block;width:124px;height:auto;margin:34px auto 4px;user-select:none;-webkit-user-drag:none;filter:saturate(1.35) contrast(1.08) drop-shadow(0 6px 14px rgba(90,110,230,.28))}   /* はっきり目立つように（12/15 まなさん） */
+  .brand{display:block;width:min(58%,220px);margin:6px auto 10px}
+  .footlogo{display:block;width:124px;margin:34px auto 4px}
+  .footlogo>img{filter:saturate(1.35) contrast(1.08) drop-shadow(0 6px 14px rgba(90,110,230,.28))}   /* はっきり目立つように（12/15 まなさん） */
+  /* ロゴの「配信」の動き（12/16 まなさん）：上に重ねた canvas に、矢印に沿って順番に光が走る */
+  .mlogo{position:relative;aspect-ratio:400/405}
+  .mlogo>img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+  .mlogo canvas{position:absolute;left:-30%;top:-30%;width:160%;height:160%;pointer-events:none}
   .foot a{font-size:12.5px;color:#8C8189;text-decoration:none}
 </style>
 </head>
@@ -725,7 +730,7 @@
 
     <section class="panel">
       <form class="join" id="join" hidden>
-        <img class="brand" src="logo.webp" alt="MOSA" draggable="false">
+        <div class="mlogo brand"><img src="logo.webp" alt="MOSA" draggable="false"></div>
         <div class="f"><label for="joinCode">お店の番号<small class="ex">※6けた</small></label><input id="joinCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
         <div class="f"><label for="joinStaff">お名前<small class="ex">※ご自分のお名前</small></label><input id="joinStaff" type="text" maxlength="20" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>
         <button class="save" type="submit">この端末を登録</button>
@@ -819,7 +824,7 @@
         <button class="close" type="button" id="closeBtn" aria-label="とじる">×</button>
       </div>
       <form id="setForm" autocomplete="off"></form>
-      <img class="footlogo" src="logo.webp" alt="MOSA" draggable="false">
+      <div class="mlogo footlogo"><img src="logo.webp" alt="MOSA" draggable="false"></div>
       <nav class="foot"><a href="privacy.html">プライバシーポリシー</a><a href="data-deletion.html">データの削除</a></nav>
     </div>
   </aside>
@@ -2431,6 +2436,98 @@ setInterval(() => {
   if(now - lastFresh >= every) refreshPosts();
 }, 10000);
 load();
+</script>
+<script>
+/* MOSA のロゴ：まん中の根もとから、5本の矢印の先へ光が走り、先から小さな光の粒がいろいろな方向へ飛んでいく（＝いろいろな SNS に配信）。
+   ロゴそのものは変えない。上に重ねた canvas に描くだけ。くり返しはなめらかに（1回 3.5秒） */
+(function(){
+  // 矢印の中心の線（ロゴ画像 400×405 の座標で、根もと → 曲がり → 曲がり → 先）。光はこの曲線に沿って走る
+  const ARROWS = [
+    { path:[[180,275],[140,235],[ 70,205],[  8,278]], col:[140,235,200], delay:0.00 },   // 左下
+    { path:[[178,268],[158,195],[110,152],[ 40,177]], col:[185,240,120], delay:0.70 },   // 左上
+    { path:[[188,282],[140,180],[185, 70],[318,  3]], col:[120,215,255], delay:1.40 },   // まん中の上
+    { path:[[195,278],[205,210],[260,150],[397,123]], col:[200,140,255], delay:2.10 },   // 右上
+    { path:[[205,288],[225,250],[290,215],[362,237]], col:[235,130,235], delay:2.80 },   // 右下
+  ];
+  const bez = (q, t) => { const u = 1 - t; return [0, 1].map(i => u*u*u*q[0][i] + 3*u*u*t*q[1][i] + 3*u*t*t*q[2][i] + t*t*t*q[3][i]); };
+  const CYCLE = 3.5;   // 秒（1本ずつ 0.7秒おきに、左から右へ順番に配信。最後の粒が消えるころ、また左から）
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ease = t => 1 - Math.pow(1 - t, 3);
+
+  function start(box){
+    const img = box.querySelector('img');
+    const cv = document.createElement('canvas'); box.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0, s = 1, dpr = 1, on = true, t0 = performance.now();
+    const size = () => {
+      const r = box.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
+      W = r.width * 1.6; H = r.height * 1.6; s = r.width / 400;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    };
+    // ロゴ上の点（400×405 の座標）→ canvas の点
+    const P = ([x, y]) => [W * 0.1875 + x * s, H * 0.1875 + y * s * (400/405) * (405/400)];
+    new ResizeObserver(size).observe(box); size();
+    // 画面に見えていないときは止める（電池のため）
+    new IntersectionObserver(es => { on = es[0].isIntersecting; if(on) requestAnimationFrame(draw); }).observe(box);
+
+    // 粒（矢印ごとに 5つ・少しずつ向きと速さを変える）
+    const sparks = ARROWS.map(a => Array.from({length:5}, (_, i) => ({
+      spread: (i - 2) * 0.16 + (Math.random() - .5) * .08, speed: .75 + Math.random() * .5, size: 1 + Math.random() * 1.3, lag: i * 0.035
+    })));
+
+    function draw(now){
+      if(!on || reduce) return;
+      const t = ((now - t0) / 1000) % CYCLE;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      ARROWS.forEach((a, k) => {
+        const q = a.path.map(P), [rx, ry] = q[0], [tx, ty] = q[3], c = a.col.join(',');
+        const dir = [q[3][0] - q[2][0], q[3][1] - q[2][1]];   // 先の向き（曲線の終わりの向き）
+        const lt = (t - a.delay + CYCLE) % CYCLE;   // この矢印の時間（つなぎ目なくくり返す）
+        // 0) 根もとがふわっと光る（この矢印の出発の合図）
+        const b = lt < .4 ? Math.sin(Math.PI * lt / .4) : 0;
+        if(b > 0){ const g = ctx.createRadialGradient(rx, ry, 0, rx, ry, 30 * s * 2); g.addColorStop(0, `rgba(255,255,255,${.5 * b})`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(rx, ry, 30 * s * 2, 0, 7); ctx.fill(); }
+        // 1) 根もとから矢印の先へ走る光（0.8秒）
+        const run = lt / 0.8;
+        if(run > 0 && run < 1){
+          const e = ease(run), fade = Math.sin(Math.PI * Math.min(1, run * 1.1));
+          // 曲線に沿ったしっぽ（うしろほど細く薄く）
+          for(let n = 10; n >= 1; n--){
+            const e0 = Math.max(0, e - n * .022), e1 = Math.max(0, e - (n - 1) * .022);
+            const [x0, y0] = bez(q, e0), [x1, y1] = bez(q, e1), al = (1 - n / 11) * .55 * fade;
+            ctx.strokeStyle = `rgba(${c},${al})`; ctx.lineWidth = (1 - n / 12) * 7 * s * 2; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+          }
+          const [x, y] = bez(q, e);
+          const g = ctx.createRadialGradient(x, y, 0, x, y, 16 * s * 2.2);
+          g.addColorStop(0, `rgba(255,255,255,${.95 * fade})`); g.addColorStop(.3, `rgba(${c},${.6 * fade})`); g.addColorStop(1, `rgba(${c},0)`);
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 16 * s * 2.2, 0, 7); ctx.fill();
+        }
+        // 2) 先から外へ飛ぶ光の粒（光が先に着いたら・約1.4秒）
+        sparks[k].forEach(p => {
+          const u = (lt - 0.7 - p.lag) / 1.4;
+          if(u <= 0 || u >= 1) return;
+          const ang = Math.atan2(dir[1], dir[0]) + p.spread, d = ease(u) * 60 * s * 2 * p.speed;
+          const x = tx + Math.cos(ang) * d, y = ty + Math.sin(ang) * d;
+          const al = (1 - u) * (u < .12 ? u / .12 : 1);
+          // しっぽ
+          const bx = tx + Math.cos(ang) * d * .55, by = ty + Math.sin(ang) * d * .55;
+          const lg = ctx.createLinearGradient(bx, by, x, y);
+          lg.addColorStop(0, `rgba(${c},0)`); lg.addColorStop(1, `rgba(${c},${.55 * al})`);
+          ctx.strokeStyle = lg; ctx.lineWidth = p.size * s * 2.2; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(x, y); ctx.stroke();
+          // 粒
+          const r = p.size * s * 4.5, g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, `rgba(255,255,255,${al})`); g.addColorStop(.35, `rgba(${c},${.7 * al})`); g.addColorStop(1, `rgba(${c},0)`);
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        });
+      });
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  }
+  document.querySelectorAll('.mlogo').forEach(start);
+})();
 </script>
 </body>
 </html>
