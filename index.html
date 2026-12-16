@@ -1275,12 +1275,14 @@ function applyDraft(key, fields){
   const old = captions[key] || {};
   const keep = {}; AI_KEEP.forEach(f => { if(old[f] !== undefined) keep[f] = old[f]; });
   captions[key] = { ...old, ...fields, ...keep };
+  made[key] = { title: captions[key].title || '', body: captions[key].body || '' };   // AI が作った文
 }
 function templateDraft(key, hint){
   const old = captions[key]; delete captions[key];
   curHint = hint; const v = vals(key); curHint = '';
   captions[key] = old; applyDraft(key, { title: v.title, body: v.body });
   if(v.title === undefined) delete captions[key].title;
+  made[key] = { title: captions[key].title || '', body: captions[key].body || '' };
 }
 async function aiDraft(key, hint){
   if(drafting.has(key)) return;
@@ -1330,7 +1332,16 @@ function vals(key){
     sb:  { author: sbAuthorFor(), cat: SB_CATS.includes(st.sbCat) ? st.sbCat : 'おすすめスタイル', coupon: '',
            title: head.replace(/[【】]/g,'').replace(/\p{Extended_Pictographic}\uFE0F?/gu,'').slice(0,25), body: [plain, st.sbFoot, 'ご予約はこちらのページから'].filter(Boolean).join('\n\n').slice(0,1000) },
   }[id] || { body: b.body };
+  made[key] = { title: v.title || '', body: v.body || '' };   // 型で作った文（そのまま保存したら学ばない）
   return (captions[key] = v);
+}
+// 文の出どころ（12/16 まなさん：直した文・自分で書いた文から学ぶ。AI・型の文そのままは学ばない）
+const made = {};
+const normT = t => String(t || '').replace(/\s+/g, '');
+function srcOf(key){
+  const c = captions[key] || {}, m = made[key];
+  if(!m) return 'own';
+  return normT(c.body) === normT(m.body) && normT(c.title) === normT(m.title) ? 'ai' : 'edit';
 }
 
 /** 投稿者：前に選んだ方（はじめは自分） */
@@ -1890,7 +1901,7 @@ async function saveCard(key, btn){
     else im = await addImages(key, images);
     const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
     writeSeq++; const out = await api('schedule', { images, habit: habitPlan(), replace: prev ? prev.postId : undefined,
-      targets: [{ sns: t.s.id, who: t.who, caption, img: 0, imgs: im.imgs, video, keep: same || undefined, at: at ? at.toISOString() : undefined }] });
+      targets: [{ sns: t.s.id, who: t.who, caption, src: srcOf(key), img: 0, imgs: im.imgs, video, keep: same || undefined, at: at ? at.toISOString() : undefined }] });
     ME = { ...ME, ...out }; const sc = (out.scheduled && out.scheduled[0]) || {}; noteSaved(key, sc.label || '', sc.postId); ok = true;
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
@@ -1990,7 +2001,7 @@ $('#saveAll').addEventListener('click', async () => {
       if(reel) video = await sendVideo(m.file, p => { btn.textContent = `動画を送っています ${p}%`; });
       else im = await addImages(key, images);
       const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
-      tg.push({ sns: t.s.id, who: t.who, caption, img: im.img, imgs: im.imgs, video, at: syncAt ? syncAt.toISOString() : undefined });
+      tg.push({ sns: t.s.id, who: t.who, caption, src: srcOf(key), img: im.img, imgs: im.imgs, video, at: syncAt ? syncAt.toISOString() : undefined });
     }
     writeSeq++; const out = await api('schedule', { images, habit: habitPlan(), targets: tg });
     ME = { ...ME, ...out };
