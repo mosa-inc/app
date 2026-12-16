@@ -1858,27 +1858,45 @@ async function saveCard(key, btn){
 /** 保存中：ボタンが「保存中…」になって光が流れる */
 function savingFx(btn){ btn.dataset.busy = '1'; btn.disabled = true; btn.classList.add('saving'); btn.innerHTML = '<span class="dots">保存中</span>'; }
 /** 保存できたら：花火を上げて、右の次のカードへすべる（花火は動いているあいだも余韻も見える・12/16 まなさん） */
+// 保存しているあいだに画面が変わっていたら（ほかの場所を見ている・保存ボックスや板を開いている・アプリを離れた）、
+// いま見ている画面で、ひかえめな花火を1つだけ（12/16 まなさん）。まとめて保存でも1つだけ。
+let quietFwAt = 0, fwWaiting = false;
 function celebrate(key){
   const b = list.querySelector(`[data-card="${key}"] .csave.done`) || $('#saveAll');
-  if(!b) return;
-  b.classList.add('pop');
-  const r = b.getBoundingClientRect();
-  fireworks(r.left + r.width / 2, r.top + r.height / 2);   // 「保存完了」のボタンのところで、その場で開く（画面は動かさない）
+  if(b) b.classList.add('pop');
+  const r = b && b.getBoundingClientRect();
+  if(r && !document.hidden && inView(b, r)) return fireworks(r.left + r.width / 2, r.top + r.height / 2);   // 「保存完了」のボタンのところで、その場で開く（画面は動かさない）
+  if(document.hidden){ fwWaiting = true; return; }   // アプリにもどってきたときに見せる
+  quietFw();
 }
+/** ボタンが見えているか（画面の中にあって、上に板などが重なっていない） */
+function inView(b, r){
+  if(!r.width || r.bottom < 8 || r.top > innerHeight - 8) return false;
+  const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+  const top = document.elementFromPoint(x, y);
+  return !!top && (top === b || b.contains(top));
+}
+function quietFw(){
+  if(Date.now() - quietFwAt < 1500) return;   // 何件いっしょに保存しても1つ
+  quietFwAt = Date.now();
+  fireworks(innerWidth / 2, innerHeight * 0.42, { quiet: true });
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden && fwWaiting){ fwWaiting = false; setTimeout(quietFw, 350); } });
 /** 花火（canvas・約2.4秒・画面の上に重ねるだけで、さわれる） */
-function fireworks(cx, cy){
+function fireworks(cx, cy, opt = {}){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const quiet = !!opt.quiet;   // ひかえめ：1発・小さめ・粒は少なく
   const cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1);
   cv.className = 'fw'; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; document.body.appendChild(cv);
   const g = cv.getContext('2d'); g.scale(dpr, dpr);
   const COLORS = ['#FF7A8A','#FFB86B','#FFE27A','#7FE0C2','#7CC8FF','#9B87F5','#F78FD8'];
   const parts = [], rockets = [];
   // ボタンのところから、すこしだけ上がって3発（真ん中・左・右）
-  [[0, 0, 70], [-.3, 220, 50], [.3, 420, 56]].forEach(([dx, delay, up]) => rockets.push({ x: cx + dx * Math.min(innerWidth, 420), y: cy,
+  (quiet ? [[0, 0, 40]] : [[0, 0, 70], [-.3, 220, 50], [.3, 420, 56]]).forEach(([dx, delay, up]) => rockets.push({ x: cx + dx * Math.min(innerWidth, 420), y: cy,
     ty: cy - up, t0: delay, c: COLORS[(Math.random() * COLORS.length) | 0], done: false }));
   const burst = (x, y) => {
-    const n = 40;
-    for(let i = 0; i < n; i++){ const a = i / n * Math.PI * 2 + Math.random() * .1, v = 1.6 + Math.random() * 2.2;
+    const n = quiet ? 22 : 40;
+    for(let i = 0; i < n; i++){ const a = i / n * Math.PI * 2 + Math.random() * .1, v = (quiet ? .9 : 1.6) + Math.random() * (quiet ? 1.3 : 2.2);
       parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c: COLORS[(Math.random() * COLORS.length) | 0], tw: Math.random() < .3 }); }
   };
   const start = performance.now();
@@ -1895,8 +1913,8 @@ function fireworks(cx, cy){
     for(const q of parts){
       q.x += q.vx; q.y += q.vy; q.vx *= .965; q.vy = q.vy * .965 + .045; q.life -= .011;
       if(q.life <= 0) continue;
-      g.globalAlpha = Math.max(0, q.life) * (q.tw && Math.random() < .5 ? .35 : 1);
-      g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, 1.9 + q.life, 0, 7); g.fill();
+      g.globalAlpha = Math.max(0, q.life) * (q.tw && Math.random() < .5 ? .35 : 1) * (quiet ? .75 : 1);
+      g.fillStyle = q.c; g.beginPath(); g.arc(q.x, q.y, quiet ? 1.3 + q.life * .7 : 1.9 + q.life, 0, 7); g.fill();
     }
     g.globalAlpha = 1;
     if(t < 2600) requestAnimationFrame(frame); else { cv.style.opacity = '0'; setTimeout(() => cv.remove(), 500); }
