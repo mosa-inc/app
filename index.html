@@ -511,6 +511,19 @@
   .pvbtns:empty{display:none}
   .pvbtns > *{height:50px;border-radius:999px;display:grid;place-items:center;font:inherit;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer}
   .pvbtns .cxl{color:#E0475B;background:#fff;border:1.5px solid rgba(224,71,91,.35)}
+  /* 保存ボックスから書き換える（12/16 まなさん） */
+  .pvbtns .edt{color:var(--purple);background:#fff;border:1.5px solid rgba(124,104,238,.35)}
+  .pvbtns .no{color:var(--ink);background:#fff;border:1.5px solid var(--edge)}
+  .pvbtns button.go{position:relative;overflow:hidden}
+  .pvbtns button.go:disabled{opacity:.45;cursor:default}
+  .pvbtns button.go.saving::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);background-size:220% 100%;animation:shine 1.1s linear infinite}
+  .pved{display:grid;gap:8px}
+  .pved input,.pved textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.7;color:var(--ink);padding:12px 14px;border-radius:18px;background:#fff;border:1.5px solid rgba(124,104,238,.35);outline:none}
+  .pved input{font-weight:700}
+  .pved textarea{min-height:180px;resize:none}
+  .pved input:focus,.pved textarea:focus{border-color:var(--purple);box-shadow:0 0 0 4px rgba(124,104,238,.12)}
+  .pved .n{justify-self:end;font-size:12px;color:#8C8189}
+  .pved .n.over{color:#E0475B;font-weight:700}
   /* 取り消すか確かめる板 */
   .csheet{z-index:70}
   .csheet .tcard{gap:14px;padding:22px 20px 20px}
@@ -2009,7 +2022,7 @@ function openPost(id){
     ${p.cat ? `<div class="pvmeta"><span>${esc(p.cat)}</span></div>` : ''}
     ${text ? `<p class="pvtext">${esc(text)}</p>` : ''}
     ${p.error ? `<p class="terr">${esc(p.error)}</p>` : ''}
-    <div class="pvbtns">${p.status === '予約' ? `<button type="button" class="cxl" data-cancel="${esc(p.postId)}">取り消す</button>` : ''}${p.permalink ? `<a class="go" href="${esc(p.permalink)}" target="_blank" rel="noopener">投稿を見る</a>` : ''}</div>`;
+    <div class="pvbtns">${p.status === '予約' ? `<button type="button" class="cxl" data-cancel="${esc(p.postId)}">取り消す</button>${p.kind === 'REELS' && !text ? '' : `<button type="button" class="edt" data-pvedit="${esc(p.postId)}">書き換える</button>`}` : ''}${p.permalink ? `<a class="go" href="${esc(p.permalink)}" target="_blank" rel="noopener">投稿を見る</a>` : ''}</div>`;
   pv.classList.add('on'); pv.setAttribute('aria-hidden', 'false');
 }
 function closePost(){ pv.classList.remove('on'); pv.setAttribute('aria-hidden', 'true'); }
@@ -2053,8 +2066,56 @@ $('#cYes').addEventListener('click', () => {
     .catch(err => { goneIds.delete(id); ME = { ...ME, posts: before }; drawBox(); paintBadge(); toast(`取り消せませんでした：${err.message}`); });
 });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && csheet.classList.contains('on')){ e.stopImmediatePropagation(); closeCancel(); } }, true);
+/** 保存ボックスから書き換える（12/16 まなさん：アプリを開きなおしたあとも直せるように）。文（サロンボードはタイトルも）だけ */
+const PV_MAX = { ig: 2200, x: 280, th: 500, fb: 5000, tt: 2200, pin: 800, sb: 1000 };
+const pvLen = (sns, t) => sns === 'x' ? [...t].reduce((n, c) => n + (c.codePointAt(0) > 0x10FF ? 2 : 1), 0) : [...t].length;
+function pvEditOpen(id){
+  const p = savedList().find(x => x.postId === id); if(!p || p.status !== '予約') return;
+  const card = $('#pvCard'), tx = card.querySelector('.pvtext'), tt = card.querySelector('.pvtitle'), meta = card.querySelector('.pvmeta');
+  if(tt) tt.remove(); if(tx) tx.remove();
+  const ed = document.createElement('div'); ed.className = 'pved';
+  ed.innerHTML = `${p.sns === 'sb' ? `<input data-pvt maxlength="25" value="${esc(p.title || '')}" aria-label="タイトル" autocomplete="off" autocapitalize="off" spellcheck="false">` : ''}
+    <textarea data-pvb aria-label="本文" autocapitalize="off" spellcheck="false">${esc(p.full || '')}</textarea><span class="n" data-pvn></span>`;
+  (meta || card.querySelector('.pvbtns')).insertAdjacentElement(meta ? 'afterend' : 'beforebegin', ed);
+  card.querySelector('.pvbtns').innerHTML = `<button type="button" class="no" data-pvback="${esc(id)}">やめる</button><button type="button" class="go" data-pvsave="${esc(id)}">変更を保存</button>`;
+  const ta = ed.querySelector('textarea'); ta.dataset.orig = ta.value; const ti0 = ed.querySelector('[data-pvt]'); if(ti0) ti0.dataset.orig = ti0.value; pvCount(p.sns); grow(ta); ta.focus({ preventScroll: true });
+}
+function pvCount(sns){
+  const card = $('#pvCard'), ta = card.querySelector('[data-pvb]'), n = card.querySelector('[data-pvn]'), ti = card.querySelector('[data-pvt]'), go = card.querySelector('[data-pvsave]');
+  if(!ta || !n) return;
+  const len = pvLen(sns, ta.value), max = PV_MAX[sns] || 2200, over = len > max || (sns === 'sb' && ((ta.value.match(/\n/g) || []).length > 80 || EMOJI.test(ti.value) || !ti.value.trim()));
+  n.textContent = `${len} / ${max}${sns === 'x' ? '（日本語は1字を2）' : '字'}`; n.classList.toggle('over', over);
+  if(go) go.disabled = over || !ta.value.trim() || (ta.value === ta.dataset.orig && (!ti || ti.value === ti.dataset.orig));   // 直すまでは押せない
+}
+async function pvSave(id, btn){
+  const p = savedList().find(x => x.postId === id); if(!p) return;
+  const card = $('#pvCard'), body = card.querySelector('[data-pvb]').value, ti = card.querySelector('[data-pvt]'), title = ti ? ti.value.trim() : '';
+  btn.disabled = true; btn.classList.add('saving'); btn.innerHTML = '<span class="dots">保存中</span>';
+  try{
+    if(LIVE){ writeSeq++; const out = await api('edit', { postId: id, caption: body, title }); ME = { ...ME, ...out }; paintMe(); }
+    else { Object.assign(p, { full: body, title, text: (title || body).split('\n').map(x => x.trim()).filter(Boolean)[0] || '' }); }
+    syncCardText(id, body, title);
+    if(box.classList.contains('open')) drawBox();
+    openPost(id); toast('書き換えました');
+  }catch(err){ btn.disabled = false; btn.classList.remove('saving'); btn.textContent = '変更を保存'; toast(`書き換えられませんでした：${err.message}`); }
+}
+/** 書き換えた予約のカードが画面に残っていたら、カードの文も同じにする（古い表示を残さない） */
+function syncCardText(id, body, title){
+  const key = Object.keys(savedCard).find(k => savedCard[k].postId === id); if(!key) return;
+  const v = vals(key), id2 = snsOf(key);
+  if(id2 === 'sb'){ v.title = title; v.body = body; }
+  else if(Object.prototype.hasOwnProperty.call(v, 'title')){ const [h, ...r] = body.split(/\n\n/); v.title = h; v.body = r.join('\n\n'); if('tags' in v) v.tags = ''; }
+  else { v.body = body; if('tags' in v) v.tags = ''; }
+  captions[key] = v;
+  savedCard[key].snap = snapOf(key); savedCard[key].text = (v.title || v.body || '').split('\n')[0];
+  keepPlace(key, render);
+}
+pv.addEventListener('input', e => { if(e.target.matches('[data-pvb],[data-pvt]')){ const p = savedList().find(x => x.postId === pv.dataset.id); if(e.target.matches('textarea')) grow(e.target); if(p) pvCount(p.sns); } });
 pv.addEventListener('click', e => {
   if(e.target.closest('[data-pvclose]')) return closePost();
+  const pe = e.target.closest('[data-pvedit]'); if(pe) return pvEditOpen(pe.dataset.pvedit);
+  const pb = e.target.closest('[data-pvback]'); if(pb) return openPost(pb.dataset.pvback);
+  const ps = e.target.closest('[data-pvsave]'); if(ps && !ps.disabled) return pvSave(ps.dataset.pvsave, ps);
   const cx = e.target.closest('[data-cancel]'); if(cx) cancelPost(cx);
 });
 box.addEventListener('click', e => {
