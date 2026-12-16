@@ -1749,7 +1749,7 @@ async function saveCard(key, btn){
     if(reel) video = await sendVideo(m.file, p => { btn.textContent = `動画を送っています ${p}%`; });
     else im = await addImages(key, images);
     const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
-    const out = await api('schedule', { images, habit: habitPlan(), targets: [{ sns: t.s.id, who: t.who, caption, img: 0, imgs: im.imgs, video, at: at ? at.toISOString() : undefined }] });
+    writeSeq++; const out = await api('schedule', { images, habit: habitPlan(), targets: [{ sns: t.s.id, who: t.who, caption, img: 0, imgs: im.imgs, video, at: at ? at.toISOString() : undefined }] });
     ME = { ...ME, ...out }; const sc = (out.scheduled && out.scheduled[0]) || {}; noteSaved(key, sc.label || '', sc.postId); ok = true;
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
@@ -1833,7 +1833,7 @@ $('#saveAll').addEventListener('click', async () => {
       const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
       tg.push({ sns: t.s.id, who: t.who, caption, img: im.img, imgs: im.imgs, video, at: syncAt ? syncAt.toISOString() : undefined });
     }
-    const out = await api('schedule', { images, habit: habitPlan(), targets: tg });
+    writeSeq++; const out = await api('schedule', { images, habit: habitPlan(), targets: tg });
     ME = { ...ME, ...out };
     keys.forEach((key, i) => { const sc = (out.scheduled && (out.scheduled[i] || out.scheduled[0])) || {}; noteSaved(key, sc.label || '', out.scheduled && out.scheduled[i] && out.scheduled[i].postId); });
     toast(`${keys.length}件 保存しました。${(out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''} に投稿します`); done = keys;
@@ -1848,12 +1848,24 @@ $('#saveAll').addEventListener('click', async () => {
 // ---------- 保存ボックス（まだ／投稿済み） ----------
 const box = $('#box'), boxBtn = $('#boxBtn');
 let boxTab = 'wait';
-const savedList = () => LIVE ? ((ME && ME.posts) || []) : demoSaved;
+// 取り消した予約は、受付係の古い返事が後から届いても出さない（12/16 まなさん：消したのに残っていた）
+const goneIds = new Set();
+const savedList = () => LIVE ? ((ME && ME.posts) || []).filter(p => !goneIds.has(p.postId)) : demoSaved;
+// 読みに行っているあいだに保存・取り消し・並べかえをしたら、その読んだ中身の一覧は古いので使わない
+let writeSeq = 0;
+async function fetchMe(){
+  const seq = writeSeq, out = await api('me');
+  if(seq !== writeSeq && ME){ out.posts = ME.posts; out.waiting = ME.waiting; }
+  ME = out; return ME;
+}
+// 日時は「今日・明日」がずれないよう、その場で時刻から作る（前の日に覚えた「今日」を出さない）
+const whenOf = p => p.at && !isNaN(new Date(p.at)) ? atLabel(new Date(p.at)) : (p.label || '');
 const isDone = p => p.status === '投稿済み';
 const STATUS_JA = { '予約': '投稿待ち', 'Muse に渡した': '投稿中', '要確認': '要確認', '投稿済み': '投稿済み' };
 function paintBadge(){
   const n = savedList().filter(p => !isDone(p)).length, b = $('#boxBadge');
   b.textContent = n; b.hidden = !n;
+  if(LIVE && ME){ try{ store.set(meKey(), JSON.stringify(ME)); }catch(e){} }   // 次に開いたときも、いまの中身から出す
 }
 let boxSns = null;   // 保存ボックスで見ている SNS（12/15 まなさん：SNS ごとに分ける）
 const tOf = p => p.at ? new Date(p.at).getTime() : 0;
@@ -1880,7 +1892,7 @@ function drawBox(){
     return head + `<li data-open="${esc(p.postId)}"${movable(p) ? ` data-move="${esc(p.who)}"` : ''}><span class="th" style="--g:${s.g||'var(--pill)'}">${thumb}${p.img ? `<span class="mini">${s.svg||''}</span>` : ''}</span>
       <span class="t1">${esc(p.text || s.name || '')}</span>
       <span class="st ${cls}">${esc(STATUS_JA[p.status] || p.status)}</span>
-      <span class="t2">${esc(p.label)}${p.username ? `　@${esc(p.username)}` : ''}${p.kind==='REELS' ? '　リール' : ''}${p.error ? `<span class="err">　${esc(p.error)}</span>` : ''}</span>
+      <span class="t2">${esc(whenOf(p))}${p.username ? `　@${esc(p.username)}` : ''}${p.kind==='REELS' ? '　リール' : ''}${p.error ? `<span class="err">　${esc(p.error)}</span>` : ''}</span>
       ${p.permalink ? `<a class="act" href="${esc(p.permalink)}" target="_blank" rel="noopener">見る</a>`
         : p.status==='予約' ? `<button type="button" class="act" data-cancel="${esc(p.postId)}">取り消す</button>` : '<span></span>'}</li>`;
   }).join('') : `<li class="bxempty" style="display:block;border:0">${boxTab === 'done' ? 'まだ投稿したものはありません' : '保存したものはありません。写真を入れて「保存」を押すと、ここに入ります'}</li>`;
@@ -1894,7 +1906,7 @@ function openBox(on){
 }
 boxBtn.addEventListener('click', async () => {
   openBox(true);
-  if(LIVE){ try{ ME = await api('me'); drawBox(); paintBadge(); }catch(err){} }   // 開くたびに、いまの様子を読みなおす
+  if(LIVE){ try{ await fetchMe(); drawBox(); paintBadge(); }catch(err){} }   // 開くたびに、いまの様子を読みなおす
 });
 $('#boxClose').addEventListener('click', () => openBox(false));
 document.addEventListener('keydown', e => { if(e.key==='Escape' && box.classList.contains('open')) openBox(false); });
@@ -1906,7 +1918,7 @@ function openPost(id){
   const who = p.sns === 'sb' ? (p.author ? `投稿者：${p.author}` : '') : (p.username ? '@' + p.username : (p.who === 'shop' ? 'お店のアカウント' : '自分のアカウント'));
   const text = p.full || p.text || '';
   $('#pvCard').innerHTML = `<div class="pvhd"><span class="ic" style="--g:${s.g||'var(--pill)'}">${s.svg||''}</span>
-      <span><b>${esc(p.label)}　${esc(STATUS_JA[p.status] || p.status)}</b><small>${esc(s.name || '')}${who ? '　' + esc(who) : ''}</small></span>
+      <span><b>${esc(whenOf(p))}　${esc(STATUS_JA[p.status] || p.status)}</b><small>${esc(s.name || '')}${who ? '　' + esc(who) : ''}</small></span>
       <button type="button" class="close" data-pvclose aria-label="とじる">×</button></div>
     ${p.kind === 'REELS' ? '<div class="pvreel">リール（動画）</div>' : imgs.length ? `<div class="pvimgs${imgs.length > 1 ? ' many' : ''}">${imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>` : ''}
     ${p.title ? `<p class="pvtitle">${esc(p.title)}</p>` : ''}
@@ -1926,7 +1938,7 @@ function cancelPost(cx){
   const s = sn(p.sns) || {};
   cancelId = p.postId;
   $('#cWhat').innerHTML = `<span class="th" style="--g:${s.g||'var(--pill)'}">${p.img ? `<img src="${esc(p.img)}" alt="">` : (s.svg || '')}</span>
-    <span><b>${esc(p.text || s.name || '')}</b><small>${esc(s.name || '')}　${esc(p.label)}</small></span>`;
+    <span><b>${esc(p.text || s.name || '')}</b><small>${esc(s.name || '')}　${esc(whenOf(p))}</small></span>`;
   const yes = $('#cYes'); yes.disabled = false; yes.classList.remove('saving'); yes.textContent = '取り消す';
   csheet.classList.add('on'); csheet.setAttribute('aria-hidden', 'false');
   setTimeout(() => $('#cNo').focus({ preventScroll: true }), 60);
@@ -1952,8 +1964,9 @@ $('#cYes').addEventListener('click', () => {
   setTimeout(() => { drawBox(); paintBadge(); }, 300);
   toast('取り消しました');
   if(!LIVE) return;
+  goneIds.add(id); writeSeq++;
   api('cancel', { postId: id }).then(out => { ME = { ...ME, ...out }; if(box.classList.contains('open')) drawBox(); paintBadge(); })
-    .catch(err => { ME = { ...ME, posts: before }; drawBox(); paintBadge(); toast(`取り消せませんでした：${err.message}`); });
+    .catch(err => { goneIds.delete(id); ME = { ...ME, posts: before }; drawBox(); paintBadge(); toast(`取り消せませんでした：${err.message}`); });
 });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && csheet.classList.contains('on')){ e.stopImmediatePropagation(); closeCancel(); } }, true);
 pv.addEventListener('click', e => {
@@ -2025,7 +2038,7 @@ async function saveOrder(ids){
     const ps = ids.map(id => demoSaved.find(p => p.postId === id)), slots = ps.map(p => [p.at, p.label]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     ps.forEach((p, i) => { [p.at, p.label] = slots[i]; }); toast('順番を入れかえました'); return;
   }
-  try{ ME = { ...ME, ...(await api('reorder', { ids })) }; toast('順番を入れかえました'); }
+  writeSeq++; try{ ME = { ...ME, ...(await api('reorder', { ids })) }; toast('順番を入れかえました'); }
   catch(err){ toast(err.message); }
   drawBox(); paintBadge();
 }
@@ -2115,7 +2128,7 @@ function postList(){
   const ps = (ME && ME.posts) || [];
   if(!ps.length) return hint('まだ予約はありません。写真を入れて「予約」を押すと、ここに出ます');
   return `<ul class="plist">${ps.map(p=>`<li><span class="st ${p.status==='投稿済み'?'done':p.status==='要確認'?'check':''}">${esc(p.status)}</span>
-    <span>${esc(p.label)}${p.username?`<small>@${esc(p.username)}</small>`:''}${p.error?`<span class="err">${esc(p.error)}</span>`:''}</span>
+    <span>${esc(whenOf(p))}${p.username?`<small>@${esc(p.username)}</small>`:''}${p.error?`<span class="err">${esc(p.error)}</span>`:''}</span>
     ${p.permalink?`<a href="${esc(p.permalink)}" target="_blank" rel="noopener">見る</a>`:''}
     ${p.status==='予約'?`<button type="button" class="cx" data-cancel="${esc(p.postId)}">取り消す</button>`:''}</li>`).join('')}</ul>`;
 }
@@ -2217,7 +2230,7 @@ $('#setForm').addEventListener('click', async e=>{
   const cx = e.target.closest('[data-cancel]');
   if(cx){
     if(cx.dataset.confirm !== 'yes'){ cx.dataset.confirm='yes'; cx.textContent = 'もう一度で取り消し'; return; }
-    try{ ME = { ...ME, ...(await api('cancel', { postId: cx.dataset.cancel })) }; toast('取り消しました'); drawSettings(); render(); }
+    writeSeq++; try{ ME = { ...ME, ...(await api('cancel', { postId: cx.dataset.cancel })) }; toast('取り消しました'); drawSettings(); render(); }
     catch(err){ toast(err.message); }
     return;
   }
@@ -2291,7 +2304,7 @@ async function load(){
   let cached = null; try{ cached = JSON.parse(store.get(meKey()) || store.get('meCache') || 'null'); }catch(e){ cached = null; }
   if(cached){ ME = cached; paintMe(); render(); }
   else { $('#shopName').textContent = ''; $('#staffName').textContent = ''; }
-  try{ ME = await api('me'); paintMe(); render(); }
+  try{ await fetchMe(); paintMe(); render(); }
   catch(err){ if(err.message !== 'not_registered') toast('読みこめませんでした：' + err.message); }
 }
 // ---------- お店の切りかえ（12/15 まなさん）----------
