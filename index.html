@@ -1913,7 +1913,7 @@ document.addEventListener('keydown', e => { if(e.key==='Escape' && box.classList
 // 予定をタップすると、中身（写真・文・日時）が見える（12/14 まなさん）
 const pv = $('#pv');
 function openPost(id){
-  const p = savedList().find(x => x.postId === id); if(!p) return;
+  const p = savedList().find(x => x.postId === id); if(!p) return; pv.dataset.id = id;
   const s = sn(p.sns) || {}, imgs = [p.big || p.img, ...(p.more || [])].filter(Boolean);
   const who = p.sns === 'sb' ? (p.author ? `投稿者：${p.author}` : '') : (p.username ? '@' + p.username : (p.who === 'shop' ? 'お店のアカウント' : '自分のアカウント'));
   const text = p.full || p.text || '';
@@ -2406,7 +2406,30 @@ async function checkNewVersion(){
   }catch(e){}
 }
 checkNewVersion();
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') checkNewVersion(); });
+/* いまの様子をすぐ反映する（12/16 まなさん：消したもの・投稿したものが古いまま残るのはよくない）
+   ・アプリに戻ってきたとき　・投稿の時間が来たとき　・保存ボックスを開いているあいだ（20秒ごと）
+   保存ボックスと数の丸だけを書きかえる（入力しているカードは動かさない） */
+let refreshing = false, lastFresh = Date.now();
+async function refreshPosts(){
+  if(!LIVE || refreshing || !store.get('deviceToken') || document.visibilityState !== 'visible' || app.classList.contains('is-join')) return;
+  if(drag) return;   // 並べかえの最中はさわらない
+  refreshing = true;
+  try{ await fetchMe(); lastFresh = Date.now(); paintBadge();
+    // ほかの端末などで取り消された予約は、入力欄のそのカードも空にもどす
+    Object.values(savedCard).map(v => v.postId).filter(id => id && !savedList().some(p => p.postId === id)).forEach(resetCardOf);
+    if(box.classList.contains('open')) drawBox(); if(pv.classList.contains('on') && !savedList().some(p => p.postId === pv.dataset.id)) closePost(); }
+  catch(e){}
+  finally{ refreshing = false; }
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ checkNewVersion(); refreshPosts(); } });
+window.addEventListener('pageshow', e => { if(e.persisted) refreshPosts(); });
+setInterval(() => {
+  if(!LIVE || !ME) return;
+  const now = Date.now();
+  const due = savedList().some(p => !isDone(p) && (p.status !== '予約' || tOf(p) <= now));   // 時間が来た・投稿中のもの
+  const every = box.classList.contains('open') ? 20000 : due ? 60000 : 5 * 60000;
+  if(now - lastFresh >= every) refreshPosts();
+}, 10000);
 load();
 </script>
 </body>
