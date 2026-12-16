@@ -708,6 +708,17 @@
   .brand{display:block;width:min(58%,220px);margin:6px auto 10px}
   .footlogo{display:block;width:124px;margin:34px auto 4px}
   .footlogo>img{filter:saturate(1.35) contrast(1.08) drop-shadow(0 6px 14px rgba(90,110,230,.28))}   /* はっきり目立つように（12/15 まなさん） */
+  /* AI の文（12/16 まなさん）：イメージの言葉を入れて作る欄＋小さい「AIにまかせる」 */
+  .aiq{display:flex;align-items:center;gap:6px;margin:10px 0 2px}
+  .aiq .aiin{flex:1;display:flex;align-items:center;min-width:0;height:38px;border-radius:19px;background:rgba(255,255,255,.72);box-shadow:inset 0 0 0 1px rgba(124,104,238,.16);padding:0 4px 0 12px}
+  .aiq .aiin:focus-within{box-shadow:inset 0 0 0 1.5px rgba(124,104,238,.55)}
+  .aiq input{flex:1;min-width:0;border:0;background:transparent;font-size:16px;letter-spacing:0;color:#3b3550;outline:0;padding:0}
+  .aiq input::placeholder{letter-spacing:0}
+  .aiq input::placeholder{color:#b7b0c8}
+  .aiq .aigo{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:#7C68EE;color:#fff;font-size:15px;line-height:30px;padding:0;cursor:pointer}
+  .aiq .aigo:disabled{opacity:.35}
+  .aiq .aiauto{flex:none;height:30px;border-radius:15px;border:0;padding:0 10px;font-size:12px;font-weight:600;color:#6a57e0;background:rgba(124,104,238,.12);white-space:nowrap;cursor:pointer}
+  .aiq button:active{transform:scale(.94)}
   /* ロゴの「配信」の動き（12/16 まなさん）：上に重ねた canvas に、矢印に沿って順番に光が走る */
   .mlogo{position:relative;aspect-ratio:400/405}
   .mlogo>img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
@@ -871,6 +882,8 @@ const cardAt = {};                   // SNS ごとの日時（なければおま
 let sync = false;   // 同じ時間で投稿（日時は毎回えらぶので、開くたびにオフから）
 let syncAt = null;                   // 同時刻のときの日時（なければおまかせ）
 const captions = {};                 // SNS ごとの下書き（直したもの）：captions[key][項目]
+const aiHint = {};                   // カードごとのイメージの言葉（AI の文）
+let curHint = '';                    // 型で作るときに使うイメージの言葉
 const drafting = new Set();          // 文を作っているカード（写真を入れた直後）
 const draftMs = {};                  // 文を作るのにかかった時間（ミリ秒）。AI をつないだときのラグを見る
 let demoSaved = [];                  // 見本の画面で「保存」したもの（保存ボックスで見せる）
@@ -1156,10 +1169,12 @@ function draftFor(key){
     const learnt = own && own.count ? own : shopStyle;
     const menu = (sy && sy.menus && sy.menus[0]) || '';
     const buzz = learnt && learnt.buzz;
-    const head = buzz && buzz.heads && buzz.heads[0] ? buzz.heads[0].replace('◯◯', menu || '髪型')
+    const hw = hintWords();
+    const head = hw.length ? `【${hw.join('×')}】` : buzz && buzz.heads && buzz.heads[0] ? buzz.heads[0].replace('◯◯', menu || '髪型')
       : menu ? `【新しい${menu}スタイル】` : '【新しいスタイルのご紹介】';
     lines.push(head);
-    if(!/方へ/.test(head)) lines.push('イメージを変えたい方へ。');   // 見出しがすでに「だれ向け」なら重ねない
+    if(hw.length) lines.push(`${hw.join('・')}のイメージで仕上げました。`);
+    else if(!/方へ/.test(head)) lines.push('イメージを変えたい方へ。');   // 見出しがすでに「だれ向け」なら重ねない
     lines.push('', opener);
     lines.push((sy && sy.tone==='くだけた' ? '今日のスタイルはこちら' : '今日のスタイルをご紹介します') + (emo ? ' ' + emo : '。'));
     const footer = sy && sy.footer;
@@ -1171,7 +1186,8 @@ function draftFor(key){
       ...((buzz && buzz.tags) || [])].filter(t=>t.startsWith('#')))].slice(0,15);
     return { body: clean(lines.join('\n'), sy), tags: tags.join(' ') };
   }
-  lines.push('【新しいスタイルのご紹介】', 'イメージを変えたい方へ。', '', `${shop}です。`);
+  const hw = hintWords();
+  lines.push(hw.length ? `【${hw.join('×')}】` : '【新しいスタイルのご紹介】', hw.length ? `${hw.join('・')}のイメージで仕上げました。` : 'イメージを変えたい方へ。', '', `${shop}です。`);
   alwaysLines(st).forEach(l => lines.push(l));
   return { body: clean(lines.join('\n'), null), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
 }
@@ -1185,6 +1201,55 @@ async function makeDraft(key){
   vals(key);
   draftMs[key] = Math.round(performance.now() - t0);
 }
+// ---------- AI の文（12/16 まなさん）----------
+// イメージの言葉（ショート、夏…）を入れて「↑」で作る。何も入れずに「AIにまかせる」でもよい。
+// 受付係が Google の AI（Gemini・無料の枠）に頼む。合鍵がまだないときや見本の画面では、型で作る。
+const hintWords = () => String(curHint || '').split(/[、,，・\s]+/).map(w => w.trim()).filter(Boolean).slice(0, 5);
+function aiPh(key){
+  // 薄い例の言葉：その人がよく書くメニューを先に（なければ ショート、夏、透明感）
+  const sy = styleOf('ig:' + (baseKey(key).split(':')[1] || 'shop')) || styleOf('ig:shop');
+  const menu = sy && sy.menus && sy.menus[0];
+  return [menu || 'ショート', '夏', '透明感'].join('、');   // 欄がせまいので字間はつめる
+}
+function aiRowHtml(key){
+  const h = aiHint[key] || '';
+  return `<div class="aiq"><label class="aiin"><input data-aih="${key}" value="${esc(h)}" placeholder="${esc(aiPh(key))}" aria-label="文のイメージ（言葉を入れて作る）" enterkeyhint="send" autocomplete="off" spellcheck="false">
+    <button type="button" class="aigo" data-aigo="${key}" aria-label="このイメージで文を作る"${h.trim() ? '' : ' disabled'}>↑</button></label>
+    <button type="button" class="aiauto" data-aiauto="${key}">AIにまかせる</button></div>`;
+}
+// 文と見出しだけ作りなおす（＃・トピック・公開範囲・リンク・ボード・投稿者・カテゴリ・クーポンは、選んだまま）
+const AI_KEEP = ['tags', 'topic', 'privacy', 'link', 'board', 'author', 'cat', 'coupon'];
+function applyDraft(key, fields){
+  const old = captions[key] || {};
+  const keep = {}; AI_KEEP.forEach(f => { if(old[f] !== undefined) keep[f] = old[f]; });
+  captions[key] = { ...old, ...fields, ...keep };
+}
+function templateDraft(key, hint){
+  const old = captions[key]; delete captions[key];
+  curHint = hint; const v = vals(key); curHint = '';
+  captions[key] = old; applyDraft(key, { title: v.title, body: v.body });
+  if(v.title === undefined) delete captions[key].title;
+}
+async function aiDraft(key, hint){
+  if(drafting.has(key)) return;
+  drafting.add(key); keepPlace(key, render);
+  try{
+    if(!LIVE){ await new Promise(r => setTimeout(r, 700)); templateDraft(key, hint); return; }
+    const out = await api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint });
+    applyDraft(key, out.fields || {});
+  }catch(err){
+    if(err.message === 'ai_not_ready') templateDraft(key, hint);
+    else toast(err.message);
+  }finally{ drafting.delete(key); keepPlace(key, render); }
+}
+list.addEventListener('input', e => { const h = e.target.closest('[data-aih]'); if(!h) return;
+  aiHint[h.dataset.aih] = h.value; const go = h.parentNode.querySelector('[data-aigo]'); if(go) go.disabled = !h.value.trim(); });
+list.addEventListener('keydown', e => { const h = e.target.closest('[data-aih]'); if(!h || e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault(); if(h.value.trim()){ h.blur(); aiDraft(h.dataset.aih, h.value.trim()); } });
+list.addEventListener('click', e => {
+  const g = e.target.closest('[data-aigo]'); if(g){ const k = g.dataset.aigo; if((aiHint[k] || '').trim()) aiDraft(k, aiHint[k].trim()); return; }
+  const a = e.target.closest('[data-aiauto]'); if(a) aiDraft(a.dataset.aiauto, '');
+});
 /** 文の欄を出すか：写真（動画）が要る SNS は、入れてから。文だけでよい SNS は、はじめから */
 // どの SNS も、写真を入れてから文と＃を出す（そろえる・12/15 まなさん）。文だけでよい SNS は「写真なしで書く」で出す
 const textOnly = new Set();
@@ -1370,7 +1435,7 @@ function cardHtml(key, s, ks){
       ${mediaRule(key).optional && !cardMedia[key] && !textOnly.has(key) ? `<button type="button" class="nophoto" data-nophoto="${key}">写真なしで書く</button>` : ''}
       ${s.id==='ig' && fmtOf(key)==='ストーリーズ' ? `<p class="hint2">文字は写真の中に入れます。リンクはリンクスタンプで付けます</p>` : ''}
       ${drafting.has(key) ? `<div class="drafting" aria-live="polite"><small>文を作っています</small><div class="line"></div><div class="line"></div><div class="line"></div></div>`
-        : showText(key) ? formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
+        : showText(key) ? aiRowHtml(key) + formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
       <p class="hint2" data-lh="${key}"${showText(key) && linkHint(key)?'':' hidden'}>${showText(key) ? linkHint(key) : ''}</p>
       <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${savedCard[key] ? `<button type="button" class="csave done" disabled>保存完了</button>` : sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
     `}</article>`;
@@ -1954,7 +2019,7 @@ csheet.addEventListener('click', e => { if(e.target.closest('[data-cclose]')) cl
 function resetCardOf(postId){
   const key = Object.keys(savedCard).find(k => savedCard[k].postId === postId); if(!key) return;
   if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url);
-  delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); delete savedCard[key];
+  delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; delete aiHint[key]; textOnly.delete(key); delete savedCard[key];
   keepPlace(key, render);
 }
 // 「取り消す」を押したら、すぐ一覧から消して入力欄も空にもどす。受付係へはうしろで送り、だめだったら元にもどして知らせる（12/16 まなさん：速く）
