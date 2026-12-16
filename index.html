@@ -755,6 +755,8 @@
   .aiq input::placeholder{color:#b7b0c8}
   .aiq .aigo{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:#7C68EE;color:#fff;font-size:15px;line-height:30px;padding:0;cursor:pointer}
   .aiq .aigo:disabled{opacity:.35}
+  .aiq .aiwait{display:inline-flex;align-items:center;color:#fff;background:linear-gradient(100deg,#9d8cf3 20%,#c9bff9 45%,#9d8cf3 70%);background-size:250% 100%;animation:saveShine 1.4s linear infinite}
+  @media (prefers-reduced-motion:reduce){.aiq .aiwait{animation:none}}
   .aiq .aiauto{flex:none;height:30px;border-radius:15px;border:0;padding:0 10px;font-size:12px;font-weight:600;color:#6a57e0;background:rgba(124,104,238,.12);white-space:nowrap;cursor:pointer}
   .aiq button:active{transform:scale(.94)}
   /* ロゴの「配信」の動き（12/16 まなさん）：上に重ねた canvas に、矢印に沿って順番に光が走る */
@@ -1264,7 +1266,10 @@ function aiPh(key){
   return [menu || 'ショート', '夏', '透明感'].join('、');   // 欄がせまいので字間はつめる
 }
 function aiRowHtml(key){
-  const h = aiHint[key] || '';
+  const h = aiHint[key] || '', busy = aiBusy.has(key);
+  if(busy) return `<div class="aiq busy" aria-live="polite"><label class="aiin"><input value="${esc(h)}" placeholder="${esc(aiPh(key))}" aria-label="文のイメージ" disabled>
+    <button type="button" class="aigo" disabled aria-hidden="true">↑</button></label>
+    <span class="aiauto aiwait">AIが作っています</span></div>`;
   return `<div class="aiq"><label class="aiin"><input data-aih="${key}" value="${esc(h)}" placeholder="${esc(aiPh(key))}" aria-label="文のイメージ（言葉を入れて作る）" enterkeyhint="send" autocomplete="off" spellcheck="false">
     <button type="button" class="aigo" data-aigo="${key}" aria-label="このイメージで文を作る"${h.trim() ? '' : ' disabled'}>↑</button></label>
     <button type="button" class="aiauto" data-aiauto="${key}">AIにまかせる</button></div>`;
@@ -1284,17 +1289,59 @@ function templateDraft(key, hint){
   if(v.title === undefined) delete captions[key].title;
   made[key] = { title: captions[key].title || '', body: captions[key].body || '' };
 }
+// AI を頼んでいるカード（12/17 まなさん：待っているあいだも、そのカードを直せる・保存できる・ほかのカードへ進める）
+const aiBusy = new Map();
+let demoAiMs = 700;
+const AI_WAIT = 15000;   // これより長くかかるときは、あきらめて今の文のまま
+const capSnap = key => { const c = captions[key] || {}; return normT(c.title) + '|' + normT(c.body); };
 async function aiDraft(key, hint){
-  if(drafting.has(key)) return;
-  drafting.add(key); keepPlace(key, render);
+  if(aiBusy.has(key)) return;
+  const job = { snap: capSnap(key), saved: savedCard[key] };
+  aiBusy.set(key, job); patchCard(key, true);
+  let fields = null, tmpl = false, msg = '';
   try{
-    if(!LIVE){ await new Promise(r => setTimeout(r, 700)); templateDraft(key, hint); return; }
-    const out = await api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint });
-    applyDraft(key, out.fields || {});
+    if(!LIVE){ await new Promise(r => setTimeout(r, demoAiMs)); tmpl = true; }
+    else {
+      const out = await Promise.race([
+        api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint }),
+        new Promise((_, no) => setTimeout(() => no(new Error('ai_slow')), AI_WAIT)) ]);
+      fields = out.fields || {};
+    }
   }catch(err){
-    if(err.message === 'ai_not_ready') templateDraft(key, hint);
-    else toast(err.message);
-  }finally{ drafting.delete(key); keepPlace(key, render); }
+    if(err.message === 'ai_not_ready') tmpl = true;
+    else msg = err.message === 'ai_slow' ? 'AI が混んでいたので、今の文のままです' : err.message;
+  }finally{ aiBusy.delete(key); }
+  const card = list.querySelector(`[data-card="${key}"]`), btn = card && card.querySelector('[data-save]');
+  // 待っているあいだに保存した・直した・取り消したカードには、AI の文を入れない（入力した中身をこわさない）
+  if(!card) return;
+  if(savedCard[key] !== job.saved || (btn && btn.dataset.busy === '1')){ patchCard(key, true); if(!msg) toast('先に保存したので、AI の文は入れていません'); return; }
+  if(capSnap(key) !== job.snap){ patchCard(key, true); if(!msg) toast('書きかえた文のままにしました'); return; }
+  if(msg){ patchCard(key, true); toast(msg); return; }
+  if(tmpl) templateDraft(key, hint); else applyDraft(key, fields);
+  patchCard(key);
+  // ほかのカードへ進んでいたら、できたことだけ小さく知らせる
+  const el = list.querySelector(`[data-card="${key}"]`), r = el && el.getBoundingClientRect();
+  if(r && (r.bottom < 60 || r.top > innerHeight - 60 || r.right < 20 || r.left > innerWidth - 20)){
+    const s = SNS.find(x => x.id === snsOf(key)), n = key.split('#')[1] || 1;
+    toast(`${s ? s.name : ''} ${n}件目の文ができました`);
+  }
+}
+/** 1枚のカードだけ書きなおす（ほかのカードで入力中でも、カーソルや変換をこわさない） */
+function patchCard(key, onlyAi){
+  const el = list.querySelector(`[data-card="${key}"]`); if(!el) return;
+  const lane = el.closest('[data-lane]'), t = lane && targets().find(x => x.key === lane.dataset.lane);
+  const ks = t ? laneKeys(t.key) : []; if(!t || !ks.includes(key)) return render();
+  // そのカードで入力しているときは、AI の欄だけ入れかえる（文の欄はさわらない）
+  const ae = document.activeElement, q = el.querySelector('.aiq');
+  if(onlyAi && q && ae && el.contains(ae) && !q.contains(ae)){
+    const tq = document.createElement('div'); tq.innerHTML = aiRowHtml(key); q.replaceWith(tq.firstElementChild); paintGo(); return;
+  }
+  const tmp = document.createElement('div'); tmp.innerHTML = cardHtml(key, t.s, ks);
+  const sl = lane.scrollLeft, nu = tmp.firstElementChild; el.replaceWith(nu); lane.scrollLeft = sl;
+  nu.querySelectorAll('textarea').forEach(grow);
+  nu.querySelectorAll('.pk.row').forEach(r => { const b = r.querySelector('[aria-pressed="true"]'); if(!b) return;
+    const x = b.offsetLeft - r.offsetLeft; r.scrollLeft = x + b.offsetWidth > r.clientWidth * 0.85 ? x - 2 : 0; });
+  paintGo(); paintBadge();
 }
 list.addEventListener('input', e => { const h = e.target.closest('[data-aih]'); if(!h) return;
   aiHint[h.dataset.aih] = h.value; const go = h.parentNode.querySelector('[data-aigo]'); if(go) go.disabled = !h.value.trim(); });
