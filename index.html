@@ -2469,7 +2469,9 @@ function postList(){
 function groups(){
   const st = (ME && ME.settings) || {};
   return [
-    {icon:STORE_ICON, open:true, body:
+    // 共通は閉じておく（開いて入れたい人だけ。SNS ごとの「このアカウントの名前と言葉」が空のときに使う・12/20 まなさん）
+    {icon:STORE_ICON, open:false, body:
+      hint('SNS ごとに入れていない欄は、ここの内容を使います') +
       // 店名は、はじめは空（例はラベルの横だけ。欄の中に薄く出しても決められないので出さない）。サロンボードがつながると、サロンボードの店名を読み取って入れる（12/13 まなさん）
       fText('shopName','店名', SHOP_EX,'text', st.shopName || '') +
       (st.shopName && st.shopNameFrom === 'sb' ? hint('サロンボードから読み取りました') : '') +
