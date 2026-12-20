@@ -220,6 +220,7 @@
   .acc-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;animation:accIn .5s cubic-bezier(.16,1,.3,1)}
   .acc-row .mini{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--g)}
   .acc-row .mini svg{width:16px;height:16px}
+  .acc-row .accq{flex-basis:100%;font-size:12px;font-weight:700;color:#7C68EE;padding-left:40px;margin-top:-4px}
   @keyframes accIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .go:disabled{background:linear-gradient(180deg,#fff,var(--pill));color:var(--ink-soft);cursor:default}
 
@@ -936,7 +937,8 @@ let ME = null;                       // サーバーから来た情報（お店�
 // 1) どの SNS に載せるか（アイコンは SNS ごとに1つ）
 const picked = new Set(JSON.parse(store.get('pickedSns') || (LIVE ? '["ig"]' : '["ig","sb"]')).map(k => k.split(':')[0]));
 // 2) その SNS にお店と自分の2つのアカウントがあるとき、どちらに載せるか（ig:shop／ig:me）
-const pickedAcc = new Set(JSON.parse(store.get('pickedAcc') || '["ig:shop","ig:me"]'));
+// 12/21 まなさん：アカウントがいくつもある SNS は、入力の前に毎回えらぶ（はじめは何も選ばない・選ぶまで保存できない）。1つだけなら最初から入る
+const pickedAcc = new Set();
 const cardMedia = {};                // SNS ごとの写真：cardMedia[key] = {file,url,video}
 const cardMore = {};                // 2枚目からの写真（SNS ごとの枚数まで・maxImgs）：cardMore[key] = [{file,url}]
 const cardAt = {};                   // SNS ごとの日時（なければおまかせ）
@@ -1082,7 +1084,9 @@ const connected = key => !LIVE || !!accOf(key);
 const snsOf = key => key.split(':')[0];
 const styleOf = key => (accOf(key) && accOf(key).style) || null;
 /** その SNS でつながっているアカウント（見本ではお店の分だけ） */
-const accountsOf = id => LIVE ? ['shop','me'].filter(w => connected(id+':'+w)) : ['shop'];
+/** その SNS でつながっているアカウント（お店 → 前の「自分」 → 足したもの）。'shop'／'me'／'m<ID>' */
+const accountsOf = id => !LIVE ? ['shop'] : Object.keys((ME && ME.connected) || {}).filter(k => k.startsWith(id + ':')).map(k => k.split(':')[1])
+  .sort((a, b) => (a === 'shop' ? 0 : a === 'me' ? 1 : 2) - (b === 'shop' ? 0 : b === 'me' ? 1 : 2));
 const snsOn = id => accountsOf(id).length > 0;
 /** 予約する先：選んだ SNS × 選んだアカウント（アカウントが1つなら、それに決まり） */
 function targets(){
@@ -1100,13 +1104,13 @@ function drawAccounts(){
     <div class="acc-row chips" role="group" aria-label="${s.name} のアカウント" style="--g:${s.g}">
       <span class="mini" aria-hidden="true">${s.svg}</span>
       ${accountsOf(s.id).map(w=>`<button type="button" data-acc="${s.id}:${w}" aria-pressed="${pickedAcc.has(s.id+':'+w)}">@${esc(ME.connected[s.id+':'+w].username)}</button>`).join('')}
+      ${accountsOf(s.id).some(w => pickedAcc.has(s.id+':'+w)) ? '' : `<small class="accq">投稿するアカウントを選んでください</small>`}
     </div>`).join('');
 }
 $('#accs').addEventListener('click', e=>{
   const b = e.target.closest('[data-acc]'); if(!b) return;
   const k = b.dataset.acc;
   pickedAcc.has(k) ? pickedAcc.delete(k) : pickedAcc.add(k);
-  store.set('pickedAcc', JSON.stringify([...pickedAcc]));
   render();
 });
 
@@ -1137,7 +1141,7 @@ list.addEventListener('click', async e=>{
   if(id === 'sb') return toast('サロンボードは、担当がおつなぎします。少しお待ちください');
   if(id !== 'ig') return toast('この SNS は準備中です。できたら、ここからつなげます');
   // 店長はお店の Instagram、ほかの人は自分の Instagram をつなぐ（お店のアカウントは店長だけ・12/20 まなさん）
-  try{ b.disabled = true; const out = await api('igStart', { who: !ME || ME.manager ? 'shop' : 'me' }); location.href = out.url; }
+  try{ b.disabled = true; const out = await api('igStart', { who: !ME || ME.manager ? 'shop' : 'add' }); location.href = out.url; }
   catch(err){ b.disabled = false; toast(err.message); }
 });
 snsBox.addEventListener('click', e=>{
@@ -1211,7 +1215,7 @@ function accSt(key){
   const st = (ME && ME.settings) || {}, acc = st.acc || {}, b = baseKey(key), sns = snsOf(key);
   const a = acc[b] || {}, s0 = acc[sns + ':shop'] || {};
   const common = st.shopName || (ME && ME.shop) || (LIVE ? '' : DEMO_SHOP);
-  return { ...st, shopName: a.name || (b.endsWith(':me') ? s0.name : '') || common, bookUrl: a.bookUrl || st.bookUrl || '',
+  return { ...st, shopName: a.name || (!b.endsWith(':shop') ? s0.name : '') || common, bookUrl: a.bookUrl || st.bookUrl || '',
     always: a.always || st.always || '', never: [st.never, a.never].filter(Boolean).join('、') };
 }
 function clean(text, sy, st = (ME && ME.settings) || {}){
@@ -1234,7 +1238,7 @@ function draftFor(key, stKey = key){
     const staff = (ME && ME.staff) || '';
     const emo = sy && sy.emoji ? (sy.emojis[0] || '✨') : '';
     const opener = own && own.count >= 3 && own.opener ? own.opener
-      : who==='me' ? `${shop}の${staff}です。` : (sy && sy.opener) || `${shop}です。`;
+      : who!=='shop' ? `${shop}の${staff}です。` : (sy && sy.opener) || `${shop}です。`;
     // 型（12/11）：1行目は何の知らせか／だれに向けてか／最後に「次にすること」を1つだけ（CTA は SNS ごとに vals で足す）
     // 1行目は、その人がよく書くメニューを使う。投稿が少ない人は、よく伸びる型（buzz）を使う
     const learnt = own && own.count ? own : shopStyle;
@@ -1253,7 +1257,7 @@ function draftFor(key, stKey = key){
     alwaysLines(st).filter(l => !(footer && footer.includes(l))).forEach(l => lines.push(l));
     if(footer && footer !== opener && !/予約/.test(footer)) lines.push(footer);
     const tags = [...new Set([...(who==='shop' ? (st.igTags||'').split(/\s+/) : []), ...((sy && sy.tags) || []),
-      ...(who==='me' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : []),
+      ...(who!=='shop' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : []),
       ...((buzz && buzz.tags) || [])].filter(t=>t.startsWith('#')))].slice(0,15);
     return { body: clean(lines.join('\n'), sy, st), tags: tags.join(' ') };
   }
@@ -1417,7 +1421,7 @@ const pickEmpty = d => d.pick && !(d.pick() || []).length;
 /** 今まで使った＃（学んだタグ・お店のいつものタグ・よく伸びるタグ）。タップで選べるようにする */
 function usedTags(key){
   const id = snsOf(key), who = baseKey(key).split(':')[1] || 'shop', st = (ME && ME.settings) || {};
-  const pick = k => LIVE ? styleOf(k) : (k==='ig:shop' || k==='ig:me' ? DEMO_LEARN : null);
+  const pick = k => LIVE ? styleOf(k) : (k==='ig:shop' || k.startsWith('ig:m') ? DEMO_LEARN : null);
   const own = pick('ig:' + who), shop = pick('ig:shop');
   const split = t => (t || '').split(/\s+/).filter(x => x.startsWith('#'));
   return [...new Set([...((own && own.tags) || []), ...((shop && shop.tags) || []),
@@ -2425,11 +2429,13 @@ const connectBtn = (s, who='shop', label='') => {
 };
 const igWho = (who, title) => `<div class="f ig-who"><span class="lb">${title}</span>${connectBtn(sn('ig'), who, who==='me' ? '自分の Instagram とつなぐ' : 'お店の Instagram とつなぐ')}${accFields('ig:'+who)}${learnedHtml('ig:'+who)}</div>`;
 /** 2つ目のアカウント（12/20 まなさん：「自分の」は言わない。つなぐところを足す形。足した本人だけが使える） */
+const MAX_ADD = 5;
 function igAdd(){
-  const c = LIVE && ME && ME.connected['ig:me'];
-  if(!c && LIVE) return `<div class="f ig-who"><button type="button" class="addacc connect" data-sns="ig" data-who="me">＋ アカウントを足す</button>
-    <p class="hint">足したアカウントは、あなただけが使えます</p></div>`;
-  return `<div class="f ig-who"><span class="lb">足したアカウント</span>${connectBtn(sn('ig'), 'me', '＋ アカウントを足す')}${accFields('ig:me')}${learnedHtml('ig:me')}</div>`;
+  const added = LIVE ? accountsOf('ig').filter(w => w !== 'shop') : [];
+  const list = added.map(w => `<div class="f ig-who"><span class="lb">足したアカウント</span>${connectBtn(sn('ig'), w)}${accFields('ig:'+w)}${learnedHtml('ig:'+w)}</div>`).join('');
+  const more = !LIVE || added.length < MAX_ADD ? `<div class="f ig-who"><button type="button" class="addacc connect" data-sns="ig" data-who="add">＋ アカウントを足す</button>
+    <p class="hint">足したアカウントは、あなただけが使えます${added.length ? `（${MAX_ADD}つまで）` : ''}</p></div>` : '';
+  return list + more;
 }
 /** そのアカウントだけの名前と言葉（空なら共通の設定・12/20 まなさん：SNS ごとに名義がちがう） */
 function accFields(key){
@@ -2461,7 +2467,7 @@ function learnedHtml(key){
 }
 const statusChip = id => {
   if(!LIVE) return id==='sb' ? '未登録' : '未接続';
-  if(ME && (ME.connected[id+':shop'] || ME.connected[id+':me'])) return '接続';
+  if(ME && accountsOf(id).length) return '接続';
   return LIVE_SNS.includes(id) ? '未接続' : '準備中';
 };
 
