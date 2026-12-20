@@ -306,6 +306,12 @@
   .at::before{content:"@";position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#A59FA5;font-weight:700}
   .row2{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
   .row2 span{color:#A59FA5}
+  #shopName:empty{display:none}
+  .accset{margin:10px 0 4px;border-radius:14px;background:rgba(255,255,255,.45);padding:2px 10px}
+  .accset summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#6a57e0;padding:8px 0;list-style:none}
+  .accset summary::-webkit-details-marker{display:none}
+  .accset summary small{font-weight:500;color:#8C8189;margin-left:4px}
+  .accset[open]{padding-bottom:8px}
   .hint{font-size:12px;color:#8C8189;line-height:1.6;padding-left:4px}
 
   .connect{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border-radius:999px;cursor:pointer;
@@ -1005,7 +1011,7 @@ function sbWhoOpts(){
   return list.length && !list.some(n => sameName(n, staff)) ? ['shop'] : ['me','shop'];
 }
 /** 投稿者のボタンの名前：自分＝このスマホの人の名前／お店＝店名 */
-const sbWhoName = w => w === 'shop' ? ((ME && ME.settings && ME.settings.shopName) || (ME && ME.sbInfo && ME.sbInfo.shopName) || (ME && ME.shop) || (LIVE ? 'お店' : DEMO_SHOP)) : ((ME && ME.staff) || (LIVE ? '自分' : 'みさき'));
+const sbWhoName = w => w === 'shop' ? ((ME && ME.settings && ME.settings.acc && (ME.settings.acc['sb:shop'] || {}).name) || (ME && ME.settings && ME.settings.shopName) || (ME && ME.sbInfo && ME.sbInfo.shopName) || (ME && ME.shop) || (LIVE ? 'お店' : DEMO_SHOP)) : ((ME && ME.staff) || (LIVE ? '自分' : 'みさき'));
 /** サロンボードの時間の決まり：15分ごと・3:15〜8:00 は選べない */
 function sbTimeBad(at){
   if(!at) return '';
@@ -1060,7 +1066,9 @@ async function api(action, data={}){
     body: JSON.stringify({ action, token: store.get('deviceToken'), ...data }) });
   const out = await res.json();
   if(!out.ok){
-    if(out.error === 'not_registered'){ store.del(meKey()); store.del('meCache'); forgetShop(store.get('deviceToken')); store.del('deviceToken'); showJoin(); }
+    if(out.error === 'not_registered'){ store.del(meKey()); store.del('meCache'); forgetShop(store.get('deviceToken')); store.del('deviceToken');
+      // ほかに登録したお店があれば、そちらで開きなおす（なくなったお店の番号・12/20）
+      const rest = myShops(); if(rest.length){ store.set('deviceToken', rest[0].t); location.reload(); } else showJoin(); }
     throw new Error(out.error || 'エラー');
   }
   return out;
@@ -1197,18 +1205,25 @@ fileIn.addEventListener('change', ()=>{
 
 // SNS ごとの下書き（いまは型どおり。AI の下書きは、このあとつなぐ）
 /** 使わない言葉・使わないもの（初期設定の「使わない言葉」＋その人が使っていないもの）を外す */
-function clean(text, sy){
-  const st = (ME && ME.settings) || {};
+/** そのカードのアカウントの設定（名前・予約URL・いつも入れる言葉・使わない言葉。空なら共通・12/20 まなさん） */
+function accSt(key){
+  const st = (ME && ME.settings) || {}, acc = st.acc || {}, b = baseKey(key), sns = snsOf(key);
+  const a = acc[b] || {}, s0 = acc[sns + ':shop'] || {};
+  const common = st.shopName || (ME && ME.shop) || (LIVE ? '' : DEMO_SHOP);
+  return { ...st, shopName: a.name || (b.endsWith(':me') ? s0.name : '') || common, bookUrl: a.bookUrl || st.bookUrl || '',
+    always: a.always || st.always || '', never: [st.never, a.never].filter(Boolean).join('、') };
+}
+function clean(text, sy, st = (ME && ME.settings) || {}){
   (st.never || '').split(/[、,，\s]+/).filter(Boolean).forEach(w => { text = text.split(w).join(''); });
   const avoid = (sy && sy.avoid) || [];
   if(avoid.includes('絵文字')) text = text.replace(/\s?\p{Extended_Pictographic}\uFE0F?/gu, '');
   if(avoid.includes('！')) text = text.replace(/[!！]/g, '。').replace(/。。/g, '。');
   return text;
 }
-function draftFor(key){
+function draftFor(key, stKey = key){
   const id = snsOf(key);
-  const st = (ME && ME.settings) || {};
-  const shop = (ME && ME.shop) || (LIVE ? '' : DEMO_SHOP);
+  const st = accSt(stKey);
+  const shop = st.shopName;
   const lines = [];
   if(id==='ig'){
     // その人の書き方（これまでの投稿から学んだもの）。少なければお店の書き方を借りる
@@ -1239,12 +1254,12 @@ function draftFor(key){
     const tags = [...new Set([...(who==='shop' ? (st.igTags||'').split(/\s+/) : []), ...((sy && sy.tags) || []),
       ...(who==='me' && !(sy && sy.tags && sy.tags.length) ? (st.igTags||'').split(/\s+/) : []),
       ...((buzz && buzz.tags) || [])].filter(t=>t.startsWith('#')))].slice(0,15);
-    return { body: clean(lines.join('\n'), sy), tags: tags.join(' ') };
+    return { body: clean(lines.join('\n'), sy, st), tags: tags.join(' ') };
   }
   const hw = hintWords();
   lines.push(hw.length ? `【${hw.join('×')}】` : '【新しいスタイルのご紹介】', hw.length ? `${hw.join('・')}のイメージで仕上げました。` : 'イメージを変えたい方へ。', '', `${shop}です。`);
   alwaysLines(st).forEach(l => lines.push(l));
-  return { body: clean(lines.join('\n'), null), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
+  return { body: clean(lines.join('\n'), null, st), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
 }
 
 // いつも入れる言葉（1行ずつ）。予約の案内は「次にすること」で SNS ごとに入れるので、ここでは外す
@@ -1360,8 +1375,8 @@ const showText = key => !!cardMedia[key] || textOnly.has(key);
 /** その SNS の枠に合わせた下書き（直したところは、そのまま残す） */
 function vals(key){
   if(captions[key]) return captions[key];
-  const id = snsOf(key), st = (ME && ME.settings) || {}, shop = (ME && ME.shop) || (LIVE ? '' : DEMO_SHOP);
-  const b = draftFor('ig:' + (baseKey(key).split(':')[1] || 'shop')), plain = b.body.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+$/gm, '');
+  const id = snsOf(key), st = accSt(key), shop = st.shopName;
+  const b = draftFor('ig:' + (baseKey(key).split(':')[1] || 'shop'), key), plain = b.body.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+$/gm, '');
   const tagList = (b.tags || '').split(/\s+/).filter(Boolean);
   const url = st.bookUrl || '';
   const lines = b.body.split('\n');
@@ -2345,7 +2360,7 @@ async function saveOrder(ids){
 }
 
 // ---------- 初期設定 ----------
-const STORE_ICON = {id:'shop', name:'お店', c:'#7C68EE', g:'linear-gradient(135deg,#AE82EF,#7C68EE)',
+const STORE_ICON = {id:'shop', name:'共通', c:'#7C68EE', g:'linear-gradient(135deg,#AE82EF,#7C68EE)',
   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-1.5-5h-13z"/><path d="M5 10v9h14v-9M10 19v-5h4v5"/></svg>'};
 const LIST_ICON = {id:'list', name:'予約と投稿', c:'#C77EB5', g:'linear-gradient(135deg,#FCC2BA,#C0A2D7)',
   svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>'};
@@ -2407,7 +2422,17 @@ const connectBtn = (s, who='shop', label='') => {
                 <button type="button" class="unlink" data-unlink="${s.id}" data-who="${who}">つながりを外す</button>`;
   return `<button type="button" class="connect" data-sns="${s.id}" data-who="${who}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>${label || s.name + ' とつなぐ'}</span></button>`;
 };
-const igWho = (who, title) => `<div class="f ig-who"><span class="lb">${title}</span>${connectBtn(sn('ig'), who, who==='me' ? '自分の Instagram とつなぐ' : 'お店の Instagram とつなぐ')}${learnedHtml('ig:'+who)}</div>`;
+const igWho = (who, title) => `<div class="f ig-who"><span class="lb">${title}</span>${connectBtn(sn('ig'), who, who==='me' ? '自分の Instagram とつなぐ' : 'お店の Instagram とつなぐ')}${accFields('ig:'+who)}${learnedHtml('ig:'+who)}</div>`;
+/** そのアカウントだけの名前と言葉（空なら共通の設定・12/20 まなさん：SNS ごとに名義がちがう） */
+function accFields(key){
+  const a = ((ME && ME.settings && ME.settings.acc) || {})[key] || {}, nm = f => `acc|${key}|${f}`;
+  const filled = !!(a.name || a.bookUrl || a.always || a.never);
+  const t = (f, label, type='text') => `<div class="f"><label for="${nm(f)}">${label}</label><input id="${nm(f)}" name="${nm(f)}" type="${type}" value="${esc(a[f] || '')}" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>`;
+  return `<details class="accset"${filled ? ' open' : ''}><summary>このアカウントの名前と言葉${filled ? '' : '<small>（空なら共通）</small>'}</summary>
+    ${t('name', '名前')}${t('bookUrl', '予約ページのURL', 'url')}
+    <div class="f"><label for="${nm('always')}">${exLabel('いつも入れる言葉', '※1行に1つ')}</label><textarea id="${nm('always')}" name="${nm('always')}">${esc(a.always || '')}</textarea></div>
+    ${t('never', '使わない言葉')}</details>`;
+}
 /** これまでの投稿から学んだこと（下書きに使っている中身を、そのまま見せる） */
 const DEMO_LEARN = { count:32, words:['透明感カラー','恵比寿','髪質改善','くびれ'], menus:['カラー','カット','トリートメント'], tone:'です・ます',
   emoji:true, emojis:['✨','☺️'], avoid:['！'], tags:['#恵比寿美容室','#透明感カラー','#髪質改善','#くびれヘア','#ボブ','#ハイライト','#ブリーチなし','#美容室'], media:{'写真':20,'複数枚':9,'動画':3}, bestType:'複数枚', bestHour:19, buzz:null };
@@ -2465,6 +2490,7 @@ function groups(){
       // サロンボードは公式の窓口がないので、Muse が投稿する。ID・パスワードは Muse の側にだけ置き、この画面では預からない
       ((LIVE && ME && ME.connected['sb:shop']) ? hint('接続しています。予約した時間に Muse が投稿します')
         : hint('サロンボードは Muse が投稿します。つなぐのは担当が行います（ID・パスワードはこの画面では預かりません）')) +
+      accFields('sb:shop') +
       fSelect('sbCat','いつものカテゴリ',SB_CATS, SB_CATS.includes(st.sbCat) ? st.sbCat : 'おすすめスタイル') +
       fArea('sbFoot','末尾に入れる定型文','恵比寿駅 徒歩3分')},
   ];
@@ -2486,7 +2512,10 @@ function drawSettings(){
 
 function readSettings(){
   const f = $('#setForm'), out = {};
-  f.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{ out[el.name] = el.value; });
+  f.querySelectorAll('input[name],select[name],textarea[name]').forEach(el=>{
+    const m = el.name.match(/^acc\|([^|]+)\|(\w+)$/);
+    if(m){ ((out.acc = out.acc || {})[m[1]] = out.acc[m[1]] || {})[m[2]] = el.value; return; }
+    out[el.name] = el.value; });
   f.querySelectorAll('.chips[data-name]').forEach(box=>{
     out[box.dataset.name] = [...box.querySelectorAll('button[aria-pressed="true"]')].map(b=>b.textContent).join(',');
   });
@@ -2600,13 +2629,13 @@ $('#join').addEventListener('submit', async e=>{
 function paintMe(){
   if(!ME) return;
   if(LIVE){ store.set(meKey(), JSON.stringify(ME)); rememberShop(); }   // 次に開いたとき、すぐ出せるように（12/15）
-  $('#shopName').textContent = ME.shop;
+  $('#shopName').textContent = '';   // 右上は本人の名前だけ（名前は SNS ごと・12/20 まなさん）
   $('#staffName').textContent = ME.staff;
   drawIcons();
 }
 
 async function load(){
-  if(!LIVE){ $('#shopName').textContent = DEMO_SHOP; $('#staffName').textContent = 'みさき'; drawIcons(); render(); return; }
+  if(!LIVE){ $('#shopName').textContent = ''; $('#staffName').textContent = 'みさき'; drawIcons(); render(); return; }
   if(!store.get('deviceToken')){ showJoin(); return; }
   // 前に開いたときの中身をすぐ出し、新しい中身が届いたら入れかえる（見本の店名が出ない・待たない・12/15）
   let cached = null; try{ cached = JSON.parse(store.get(meKey()) || store.get('meCache') || 'null'); }catch(e){ cached = null; }
