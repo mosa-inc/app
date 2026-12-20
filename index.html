@@ -1127,7 +1127,8 @@ list.addEventListener('click', async e=>{
   const id = b.dataset.plug;
   if(id === 'sb') return toast('サロンボードは、担当がおつなぎします。少しお待ちください');
   if(id !== 'ig') return toast('この SNS は準備中です。できたら、ここからつなげます');
-  try{ b.disabled = true; const out = await api('igStart', { who: 'shop' }); location.href = out.url; }
+  // 店長はお店の Instagram、ほかの人は自分の Instagram をつなぐ（お店のアカウントは店長だけ・12/20 まなさん）
+  try{ b.disabled = true; const out = await api('igStart', { who: !ME || ME.manager ? 'shop' : 'me' }); location.href = out.url; }
   catch(err){ b.disabled = false; toast(err.message); }
 });
 snsBox.addEventListener('click', e=>{
@@ -2395,6 +2396,13 @@ document.getElementById('setForm').addEventListener('input', e => { if(e.target.
 const soon = `<p class="hint">この SNS は、Instagram のあとにつなぎます（準備中）</p>`;
 const connectBtn = (s, who='shop', label='') => {
   const c = LIVE && ME && ME.connected[s.id+':'+who];
+  // お店のアカウントは店長だけがつなぐ・外す。ほかの人には、つながっているかだけ見せる（12/20 まなさん）
+  if(LIVE && ME && who === 'shop' && !ME.manager){
+    const boss = ME.managerName ? `店長（${esc(ME.managerName)}さん）` : '店長';
+    return c ? `<button type="button" class="connect done" data-sns="${s.id}" data-who="shop" style="--g:${s.g};--c:${s.c}" disabled>${s.svg}<span>@${esc(c.username)} と接続</span></button>
+                <p class="hint">${boss}がつないでいます。だれでもお店の名前で投稿できます</p>`
+      : `<p class="hint">お店の ${s.name} は、${boss}がつなぎます</p>`;
+  }
   if(c) return `<button type="button" class="connect done" data-sns="${s.id}" data-who="${who}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>@${esc(c.username)} と接続</span></button>
                 <button type="button" class="unlink" data-unlink="${s.id}" data-who="${who}">つながりを外す</button>`;
   return `<button type="button" class="connect" data-sns="${s.id}" data-who="${who}" style="--g:${s.g};--c:${s.c}">${s.svg}<span>${label || s.name + ' とつなぐ'}</span></button>`;
