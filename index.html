@@ -594,6 +594,8 @@
   .bx .st{grid-row:1;grid-column:3;justify-self:end;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(124,104,238,.12);color:var(--purple);white-space:nowrap}
   .bx .st.done{background:rgba(125,203,203,.25);color:#3E8E8E}
   .bx .st.check{background:rgba(252,194,186,.5);color:#B5524A}
+  .bx .st.gone{background:rgba(120,110,140,.12);color:#8A839A}
+  .bx li.erased .th,.bx li.erased .t1{opacity:.45}
   .bx .act{grid-row:2;grid-column:3;justify-self:end;border:0;background:none;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;color:#8C8189;padding:4px 2px;text-decoration:none}
   .bx a.act{color:var(--purple)}
   .bxempty{margin:28px 0;text-align:center;font-size:14px;color:#8C8189}
@@ -2098,8 +2100,8 @@ async function fetchMe(){
 }
 // 日時は「今日・明日」がずれないよう、その場で時刻から作る（前の日に覚えた「今日」を出さない）
 const whenOf = p => p.at && !isNaN(new Date(p.at)) ? atLabel(new Date(p.at)) : (p.label || '');
-const isDone = p => p.status === '投稿済み';
-const STATUS_JA = { '予約': '投稿待ち', 'Muse に渡した': '投稿中', '要確認': '要確認', '投稿済み': '投稿済み' };
+const isDone = p => p.status === '投稿済み' || p.status === '削除済み';   // Instagram で消したものも「投稿済み」の側に（12/23）
+const STATUS_JA = { '予約': '投稿待ち', 'Muse に渡した': '投稿中', '要確認': '要確認', '投稿済み': '投稿済み', '削除済み': '消しました' };
 function paintBadge(){
   const n = savedList().filter(p => !isDone(p)).length, b = $('#boxBadge');
   b.textContent = n; b.hidden = !n;
@@ -2127,12 +2129,12 @@ function drawBox(){
     const s = sn(p.sns) || {}, n = ps.filter(x => gkey(x) === g).length;
     const head = first ? `<li class="bxhd" data-sec="${esc(p.sns)}" style="--g:${s.g||'var(--pill)'}"><span class="ic">${s.svg||''}</span><b>${esc(s.name||'')}</b>
       <small>${p.username ? '@' + esc(p.username) : p.sns === 'sb' ? '' : p.who === 'shop' ? 'お店のアカウント' : '足したアカウント'}</small><i>${n}件</i></li>` : '';
-    const cls = p.status==='投稿済み' ? 'done' : p.status==='要確認' ? 'check' : '';
+    const cls = p.status==='投稿済み' ? 'done' : p.status==='要確認' ? 'check' : p.status==='削除済み' ? 'gone' : '';
     const thumb = p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : (s.svg || '');
-    return head + `<li class="in${last ? ' end' : ''}" data-open="${esc(p.postId)}"${movable(p) ? ` data-move="${esc(g)}"` : ''}><span class="th" style="--g:${s.g||'var(--pill)'}">${thumb}${p.img ? `<span class="mini">${s.svg||''}</span>` : ''}</span>
+    return head + `<li class="in${last ? ' end' : ''}${cls === 'gone' ? ' erased' : ''}" data-open="${esc(p.postId)}"${movable(p) ? ` data-move="${esc(g)}"` : ''}><span class="th" style="--g:${s.g||'var(--pill)'}">${thumb}${p.img ? `<span class="mini">${s.svg||''}</span>` : ''}</span>
       <span class="t1">${esc(p.text || s.name || '')}</span>
       <span class="st ${cls}">${esc(STATUS_JA[p.status] || p.status)}</span>
-      <span class="t2">${esc(whenOf(p))}${p.kind==='REELS' ? '　リール' : ''}${p.error ? `<span class="err">　${esc(p.error)}</span>` : ''}</span>
+      <span class="t2">${esc(whenOf(p))}${p.kind==='REELS' ? '　リール' : ''}${p.error && cls !== 'gone' ? `<span class="err">　${esc(p.error)}</span>` : ''}</span>
       ${p.permalink ? `<a class="act" href="${esc(p.permalink)}" target="_blank" rel="noopener">見る</a>`
         : p.status==='予約' ? `<button type="button" class="act" data-cancel="${esc(p.postId)}">取り消す</button>` : '<span></span>'}</li>`;
   }).join('') : `<li class="bxempty" style="display:block;border:0">${boxTab === 'done' ? 'まだ投稿したものはありません' : '保存したものはありません。写真を入れて「保存」を押すと、ここに入ります'}</li>`;
