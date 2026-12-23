@@ -907,6 +907,7 @@
   <button class="totop" id="toTop" type="button" aria-label="いちばん上へ"><img class="rocket" src="rocket.webp" alt="" draggable="false"></button>
 
 <script src="config.js"></script>
+<script src="reel-edit.js" defer></script>
 <script>
 const SNS = [
   // 形は各社の公式ロゴ（Simple Icons, CC0）。色も各社の色
@@ -1157,6 +1158,9 @@ snsBox.addEventListener('click', e=>{
 });
 
 // ---------- 写真（SNS ごと） ----------
+/** リールは動画を何本も入れて、スマホの中で1本に編集できる（12/24 まなさん・reel-edit.js） */
+const isReel = key => snsOf(key) === 'ig' && fmtOf(key) === 'リール';
+const reelEditOk = () => !!(window.ReelEdit && ReelEdit.supported());
 let pickFor = null, pickMore = false;
 const fileIn = $('#file');
 function pickPhoto(key, more){
@@ -1164,7 +1168,7 @@ function pickPhoto(key, more){
   const k = mediaRule(key).kind;
   fileIn.accept = more ? 'image/*' : LIVE && snsOf(key)==='ig' && fmtOf(key)==='フィード' ? 'image/jpeg,image/png,image/heic,image/webp'
     : k==='image' ? 'image/*' : k==='video' ? 'video/*' : 'image/*,video/*';
-  fileIn.multiple = maxImgs(key) > 1 && k !== 'video';   // 写真は何枚かまとめて選べる
+  fileIn.multiple = maxImgs(key) > 1 && k !== 'video' || isReel(key) && reelEditOk();   // 写真は何枚かまとめて選べる。リールは動画を何本も（スマホの中で1本に編集）
   fileIn.click();
 }
 /** 2枚目からの写真を足す（SNS ごとの枚数まで） */
@@ -1185,6 +1189,18 @@ fileIn.addEventListener('change', ()=>{
   if(!f || !pickFor) return;
   const key = pickFor;
   if(pickMore){ addMore(key, fs); render(); return; }
+  const vids = fs.filter(x => x.type.startsWith('video'));
+  if(isReel(key) && vids.length > 1 && reelEditOk()){
+    ReelEdit.open({ files: vids.slice(0, 5), shop: accSt(key).shopName }).then(r => {
+      if(!r) return;
+      if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url);
+      cardMedia[key] = { file: r.file, url: r.url, video: true, w: r.w, h: r.h, dur: r.dur, edited: vids.length };
+      if(!captions[key]){ drafting.add(key); makeDraft(key).catch(() => {}).finally(() => { drafting.delete(key); render(); }); }
+      render();
+    });
+    if(vids.length > 5) toast('動画は5本までつなげます');
+    return;
+  }
   if(fs.length > 1 && !f.type.startsWith('video')){ dropMore(key); addMore(key, fs.slice(1)); }
   if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url);
   const m = cardMedia[key] = {file:f, url:URL.createObjectURL(f), video:f.type.startsWith('video')};
