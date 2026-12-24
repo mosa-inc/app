@@ -3022,6 +3022,8 @@ function paintMe(){
 
 async function load(){
   paintPush(); swSetup();
+  // 動画の道具（mb.js）を、ひまなときに先に読んでおく（はじめて動画を編集するときも待たない・12/25）
+  if(window.VideoEncoder) setTimeout(() => fetch('mb.js?v=1').catch(() => {}), 4000);
   if(!LIVE){ $('#shopName').textContent = ''; $('#staffName').textContent = 'みさき'; drawIcons(); render(); return; }
   if(urlLink() && isHomeApp()){
     // ホーム画面の MOSA をはじめて開いた：Safari の続きから（番号は URL に入っている）

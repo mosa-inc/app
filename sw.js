@@ -2,7 +2,44 @@
  * 受付係から中身なしの通知が来たら、「何の知らせか」を受付係に聞いて、スマホに出す。
  * 画面のファイルはおぼえない（いつも新しい版を読む）。 */
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+/* 開く速さ（12/25 まなさん：ローディングを短く）
+ * ・動画の道具 mb.js・フォント：一度読んだらスマホに置いておく（版の番号つきなので古くならない）
+ * ・画像：スマホのものをすぐ出し、うしろで新しくする
+ * ・画面と部品（html・js）：いつも新しいものを読む。電波が弱いときだけスマホのもの */
+const CACHE = 'mosa-v1';
+self.addEventListener('fetch', e => {
+  const r = e.request; if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  if (u.origin === location.origin) {
+    if (/\/mb\.js$/.test(u.pathname)) return e.respondWith(cacheFirst(r));
+    if (/\.(png|webp|jpg|svg)$/.test(u.pathname)) return e.respondWith(staleWhile(r));
+    if (/\.(html|js|webmanifest)$|\/$/.test(u.pathname) && !/\/sw\.js$/.test(u.pathname) && !u.searchParams.has('check')) return e.respondWith(netFirst(r));
+    return;
+  }
+  if (u.host === 'fonts.googleapis.com' || u.host === 'fonts.gstatic.com') return e.respondWith(cacheFirst(r));
+});
+async function cacheFirst(r) {
+  const c = await caches.open(CACHE), hit = await c.match(r); if (hit) return hit;
+  const res = await fetch(r); if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res;
+}
+async function staleWhile(r) {
+  const c = await caches.open(CACHE), hit = await c.match(r);
+  const up = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => hit);
+  return hit || up;
+}
+async function netFirst(r) {
+  const c = await caches.open(CACHE);
+  try {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 4000);
+    const res = await fetch(r, { signal: ctl.signal }); clearTimeout(tm);
+    if (res.ok) c.put(r.url.split('?')[0], res.clone()); return res;   // 版の ?v= は外して1つだけ覚える
+  } catch (e) { const hit = await c.match(r.url.split('?')[0]); if (hit) return hit; throw e; }
+}
 
 function kv() {
   return new Promise(ok => {
