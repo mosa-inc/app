@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="MOSA">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest" id="mf">
+<script>(function(){var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);var home=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);if(ios&&!home){var m=document.getElementById("mf");if(m)m.remove();}})();</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -759,6 +760,7 @@
   .pushbox .pcode{margin-top:10px;text-align:center;padding:12px;border-radius:18px;background:rgba(255,255,255,.8)}
   .pushbox .pcode b{display:block;font-size:30px;letter-spacing:.22em;color:var(--purple);font-variant-numeric:tabular-nums}
   .pushbox .pcode small{font-size:12px;color:#8C8189}
+  .pushbox .plinkbtn{border:0;background:none;padding:0;font:inherit;color:var(--purple);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .pushbox .pnote{font-size:12px;color:#8C8189;margin:10px 2px 0;line-height:1.6}
   .linkjoin{display:grid;gap:10px;margin-top:6px}
   .linkjoin[hidden]{display:none}
@@ -2915,9 +2917,9 @@ function paintPush(){
   if(LIVE && isIOS && !isHomeApp()){
     // iPhone の Safari：ホーム画面に追加してからでないと届かない
     el.innerHTML = head('iPhone は、ホーム画面に追加した MOSA に届きます', false)
-      + `<ol><li><span>下のまん中の ${SHARE_I}（共有）を押す</span></li><li><span>「ホーム画面に追加」→「追加」</span></li><li><span>ホーム画面の MOSA を開き、「前のスマホ・Safari で使っていた方」に下の番号を入れる</span></li></ol>`
-      + (linkCode ? `<div class="pcode"><b>${linkCode}</b><small>10分のあいだ使えます</small></div>` : `<div class="prow"><button type="button" data-plink>引き継ぐ番号を出す</button></div>`)
-      + `<p class="pnote">ホーム画面の MOSA を開いたら、この「お知らせ」でオンにします。</p>`;
+      + `<ol><li><span>下のまん中の ${SHARE_I}（共有）を押す</span></li><li><span>「ホーム画面に追加」→「追加」</span></li><li><span>ホーム画面の MOSA を開く（登録しなおさなくても、そのまま使えます）</span></li><li><span>右上の三本線 →「お知らせをオンにする」</span></li></ol>`
+      + (linkCode ? `<div class="pcode"><b>${linkCode}</b><small>ホーム画面の MOSA の「前のスマホ・Safari で使っていた方」に入れる（10分）</small></div>`
+                  : `<p class="pnote">うまくいかないとき：<button type="button" class="plinkbtn" data-plink>番号で引き継ぐ</button></p>`);
     return;
   }
   if(LIVE && !canPush()){ el.innerHTML = head('このブラウザでは知らせを受けられません。アプリを開いたときに画面でお知らせします', false); return; }
@@ -2955,19 +2957,34 @@ if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('messa
 if(/[?&]finish=1/.test(location.search)){ history.replaceState(null, '', location.pathname); finishFromPush(); }
 
 // ---------- 引き継ぎ（Safari → ホーム画面の MOSA・2台目のスマホ）----------
+// iPhone の Safari で開いているときは、URL に番号（6時間・1回だけ）をつけておく。
+// 「ホーム画面に追加」はその URL を覚えるので、ホーム画面の MOSA をはじめて開くと、番号を入れなくても同じ人になる（12/24 まなさん）。
+async function homeLinkPrep(){
+  if(!LIVE || !isIOS || isHomeApp() || !store.get('deviceToken')) return;
+  let v = null; try{ v = JSON.parse(store.get('homeLink') || 'null'); }catch(e){}
+  if(!v || Date.now() - v.at > 5 * 3600000){
+    try{ const out = await api('linkStart', { tokens: swTokens(), home: 1 }); v = { code: out.code, at: Date.now() }; store.set('homeLink', JSON.stringify(v)); }catch(e){ return; }
+  }
+  const q = new URLSearchParams(location.search); q.set('link', v.code);
+  history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash);
+}
+async function doLink(code){
+  const res = await fetch(CFG.GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify({ action:'linkJoin', code }) });
+  const out = await res.json();
+  if(!out.ok) throw new Error(out.error);
+  const l = myShops(); out.devices.forEach(d => l.push({ t: d.token, shop: d.shop, staff: d.staff }));
+  store.set('shops', JSON.stringify(l));
+  store.set('deviceToken', out.devices[0].token);
+  store.del('homeLink');
+}
+const urlLink = () => new URLSearchParams(location.search).get('link');
+function dropLinkParam(){ const q = new URLSearchParams(location.search); if(!q.has('link')) return; q.delete('link'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
 $('#linkOpen').addEventListener('click', () => { const l = $('#linkJoin'); l.hidden = !l.hidden; if(!l.hidden) $('#linkCode').focus(); });
 $('#linkGo').addEventListener('click', async e => {
   const btn = e.currentTarget; btn.disabled = true;
-  try{
-    const res = await fetch(CFG.GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({ action:'linkJoin', code: $('#linkCode').value }) });
-    const out = await res.json();
-    if(!out.ok) throw new Error(out.error);
-    const l = myShops(); out.devices.forEach(d => l.push({ t: d.token, shop: d.shop, staff: d.staff }));
-    store.set('shops', JSON.stringify(l));
-    store.set('deviceToken', out.devices[0].token);
-    location.reload(); return;
-  }catch(err){ toast(err.message); }
+  try{ await doLink($('#linkCode').value); location.reload(); return; }
+  catch(err){ toast(err.message); }
   btn.disabled = false;
 });
 
@@ -3006,7 +3023,13 @@ function paintMe(){
 async function load(){
   paintPush(); swSetup();
   if(!LIVE){ $('#shopName').textContent = ''; $('#staffName').textContent = 'みさき'; drawIcons(); render(); return; }
+  if(urlLink() && isHomeApp()){
+    // ホーム画面の MOSA をはじめて開いた：Safari の続きから（番号は URL に入っている）
+    if(!store.get('deviceToken')){ try{ await doLink(urlLink()); toast('Safari の続きから使えます'); }catch(e){ /* 番号が古いときは、ふつうの登録画面 */ } }
+    dropLinkParam();
+  }
   if(!store.get('deviceToken')){ showJoin(); return; }
+  homeLinkPrep();
   // 前に開いたときの中身をすぐ出し、新しい中身が届いたら入れかえる（見本の店名が出ない・待たない・12/15）
   let cached = null; try{ cached = JSON.parse(store.get(meKey()) || store.get('meCache') || 'null'); }catch(e){ cached = null; }
   if(cached){ ME = cached; paintMe(); render(); }
@@ -3109,7 +3132,8 @@ async function checkNewVersion(){
     if(!srv || !mine || srv <= mine + 1000) return;
     if(sessionStorage.getItem('reloadedFor') === String(srv)) return;   // 同じ版で何度もくり返さない
     sessionStorage.setItem('reloadedFor', String(srv));
-    location.replace(location.pathname + '?v=' + srv + location.hash);
+    const lk = new URLSearchParams(location.search).get('link');
+    location.replace(location.pathname + '?v=' + srv + (lk ? '&link=' + encodeURIComponent(lk) : '') + location.hash);
   }catch(e){}
 }
 checkNewVersion();
