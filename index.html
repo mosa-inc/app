@@ -1272,7 +1272,11 @@ function pickPhoto(key, more){
 }
 /** リールの編集の画面を開く（何本も入れたとき・「文字・音楽」を押したとき）。元の動画は src に残して、何度でも作りなおせる */
 function openReelEdit(key, src, opts){
-  ReelEdit.open({ files: src, shop: accSt(key).shopName, opts }).then(r => {
+  // AI に動画を見てもらう（顔をぼかした静止画だけ・12/25 まなさん）。見本では、まねの答え
+  const analyze = LIVE ? (p => api('vision', { ...p, sns: 'ig', hint: curHint || '' }).catch(() => null))
+    : (p => new Promise(r => setTimeout(() => r({ ok: true, kind: 'ビフォーアフター', reason: 'アフターがきれいなので、最初の1秒に見せます。今週は「透明感カラー」がよく探されています', title: '透明感カラー',
+        order: [...Array(p.clips).keys()], scores: p.frames.map((_, i) => i === p.frames.length - 1 ? 9 : 5 + (i % 3)), hook: p.frames.length - 1, pace: 'ふつう' }), 1800)));
+  ReelEdit.open({ files: src, shop: accSt(key).shopName, opts, analyze }).then(r => {
     if(!r) return;
     const old = cardMedia[key]; if(old && old.url !== r.url) URL.revokeObjectURL(old.url);
     cardMedia[key] = { file: r.file, url: r.url, video: true, w: r.w, h: r.h, dur: r.dur, edited: r.same ? 0 : src.length, sound: r.sound, src, opts: r.opts };

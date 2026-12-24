@@ -10,6 +10,7 @@ window.ReelEdit = (() => {
 const W = 432, H = 768, K = 1.25;   // 描く座標は 432×768、画面は 1.25 倍（540×960）
 const KO = 2.5;                      // 速い書き出し（WebCodecs）のときは 2.5 倍＝1080×1920（12/25 まなさん：画質と速さ）
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const raf = () => new Promise(r => requestAnimationFrame(r));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3);
@@ -108,6 +109,45 @@ function glFrame(sample, fx, dw, dh) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return c;
   } catch (e) { return null; } finally { if (vf) vf.close(); }
+}
+
+/* ---- AI に動画を見てもらう（12/25 まなさん：毎回動画を見て、トレンドと合わせて編集を決める）
+ * 送るのは、動画から切り出した小さい静止画（数枚）だけ。顔はスマホの中で見つけて、モザイクにしてから送る。
+ * 顔を見つける道具（face.js・mp/＝Google の MediaPipe・Apache-2.0）が読めないときは、送らない（AI なしで今までどおり作る）。 */
+let faceP = null;
+function loadFace() {
+  if (!faceP) faceP = (async () => {
+    if (!window.FV) await new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = 'face.js?v=1'; sc.onload = ok; sc.onerror = () => ng(new Error('face')); document.head.appendChild(sc); });
+    const base = new URL('mp', location.href).href;
+    const files = await window.FV.FilesetResolver.forVisionTasks(base);
+    return window.FV.FaceDetector.createFromOptions(files, { baseOptions: { modelAssetPath: base + '/face.tflite' }, runningMode: 'IMAGE', minDetectionConfidence: .3 });
+  })().catch(e => { faceP = null; throw e; });
+  return faceP;
+}
+/** 顔のところをモザイクに（おでこ・あごまで少し広めに） */
+function mosaic(cv, b) {
+  const x = Math.max(0, b.originX - b.width * .35), y = Math.max(0, b.originY - b.height * .45);
+  const w = Math.min(cv.width - x, b.width * 1.7), h = Math.min(cv.height - y, b.height * 1.75);
+  if (w < 2 || h < 2) return;
+  const t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w / Math.max(6, w / 6))); t.height = Math.max(1, Math.round(h / Math.max(6, w / 6)));
+  t.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, t.width, t.height);
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(t, 0, 0, t.width, t.height, x, y, w, h); c.imageSmoothingEnabled = true;
+}
+/** 動画から静止画を数枚（1本につき1〜3枚・合わせて8枚まで）。顔をぼかした JPEG（base64） */
+async function stills(clips) {
+  const det = await loadFace();
+  const per = clips.length <= 2 ? 3 : clips.length <= 4 ? 2 : 1, out = [];
+  for (const [ci, c] of clips.entries()) for (let k = 0; k < per && out.length < 8; k++) {
+    const t = Math.max(.3, Math.min(c.dur - .2, c.dur * (per === 1 ? .5 : .15 + .7 * k / (per - 1))));
+    const v = await c.shot(t);
+    const big = document.createElement('canvas'), sc = 640 / Math.max(c.w, c.h);
+    big.width = Math.round(c.w * sc); big.height = Math.round(c.h * sc); big.getContext('2d').drawImage(v, 0, 0, big.width, big.height);
+    const r = det.detect(big); (r.detections || []).forEach(d => d.boundingBox && mosaic(big, d.boundingBox));
+    const sm = document.createElement('canvas'), s2 = 384 / Math.max(big.width, big.height);
+    sm.width = Math.round(big.width * s2); sm.height = Math.round(big.height * s2); sm.getContext('2d').drawImage(big, 0, 0, sm.width, sm.height);
+    out.push({ clip: ci, t: Math.round(t * 10) / 10, faces: (r.detections || []).length, b64: sm.toDataURL('image/jpeg', .72).split(',')[1] });
+  }
+  return out;
 }
 
 /* ---- 音（ひとつの AudioContext を使いまわす） ---- */
@@ -247,6 +287,10 @@ async function mixAudio(segs, total, music, song) {
 
 /* ---- 見た目 ---- */
 const CSS = `
+.aiwhy{margin:0 0 10px;padding:9px 12px;border-radius:14px;background:rgba(124,104,238,.09);color:#5b48d6;font-size:12.5px;line-height:1.55}
+.aiwhy b{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:999px;background:linear-gradient(135deg,#9C8BFF,#7C68EE);color:#fff;font-size:11px}
+.aiwhy.wait{color:#8C8189;background:rgba(255,255,255,.5)}
+
 :host{all:initial}
 :host{color-scheme:light;--ink:#1F1C26;--sub:#8C8189;--purple:#7C68EE;--edge:rgba(255,255,255,.85);--ff:"Zen Maru Gothic",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0;margin:0;padding:0}
@@ -346,6 +390,7 @@ const MARK = `<div class="wrap"><article class="card">
     <ul class="steps" id="steps"></ul>
     <p class="msg" id="msg" role="status">動画を読みこんでいます…</p>
     <div class="opts" id="opts">
+      <p class="aiwhy" id="aiwhy" hidden></p>
       <div class="row"><span class="lb">編集</span><div class="seg" id="mode"><button type="button" data-v="auto">おまかせ</button><button type="button" data-v="keep">そのまま</button></div></div>
       <div class="row"><span class="lb">文字</span><div class="tx"><input class="tin" type="text" id="ttl" maxlength="20" autocomplete="off" spellcheck="false" placeholder="見出し（なくてもよい）"><button type="button" class="tg" id="shopEnd">最後に店名</button></div></div>
       <div class="row"><span class="lb">音楽</span><div class="chips" id="mus"></div></div>
@@ -467,20 +512,31 @@ function texts(ctx, t, tm, title, shop) {
 }
 
 /* ---- 編集のしかた（どこを何秒使うか。音楽に合わせるときは、拍のところで切りかえる） ---- */
-function makePlan(clips, o, song) {
+function makePlan(clips0, o, song, ai) {
   const auto = o.mode === 'auto', max = auto ? 20 : 60;
   const beat = o.sync && song && (o.music !== 'none' && o.music !== 'orig') ? 60 / song.bpm : 0;
   const segs = []; let acc = 0;
+  // AI の答え（おまかせのとき）：見せる順・いちばん見せたい場面・テンポ・最初の1秒（12/25）
+  const A = auto && ai && ai.frames ? ai : null;
+  const clips = A ? A.order.filter(i => clips0[i]).map(i => clips0[i]).concat(clips0.filter((_, i) => !A.order.includes(i))) : clips0;
+  const base = A ? ({ 'ゆっくり': 4.5, 'ふつう': 3.5, 'はやい': 2.5 })[A.pace] || 3.5 : 4;
+  const bestT = c => { if (!A) return null; const ci = clips0.indexOf(c); let b = null; A.frames.forEach((f, i) => { if (f.clip === ci && (b == null || A.scores[i] > A.scores[b])) b = i; }); return b == null ? null : A.frames[b].t; };
+  if (A && A.hook >= 0 && A.frames[A.hook]) {
+    const f = A.frames[A.hook], c = clips0[f.clip], hl = Math.min(beat ? beat * 2 : 1, c.dur);
+    const s0 = Math.max(0, Math.min(c.dur - hl, f.t - hl * .3));
+    if (hl >= .5) { segs.push({ c, s: s0, e: s0 + hl, at: 0, hook: true }); acc = hl; }
+  }
   for (const c of clips) {
-    const s = auto ? (c.dur > 2 ? Math.min(.5, c.dur * .1) : 0) : 0, room = Math.min(c.dur - s, max - acc);
-    let len = auto ? Math.min(4, room) : room;
+    let s = auto ? (c.dur > 2 ? Math.min(.5, c.dur * .1) : 0) : 0, room = Math.min(c.dur - s, max - acc);
+    let len = auto ? Math.min(base, room) : room;
+    const bt = bestT(c); if (bt != null) { s = Math.max(c.dur > 2 ? .3 : 0, Math.min(c.dur - len, bt - len * .4)); room = Math.min(c.dur - s, max - acc); len = Math.min(len, room); }
     if (beat) {
       let n = auto ? Math.max(2, Math.round(len / beat / 2) * 2) : Math.floor(len / beat + 1e-6);
       while (n > 1 && n * beat > room + 1e-6) n--;
       if (n >= 1 && n * beat <= room + 1e-6) len = n * beat;
     }
     if (len < .3) break;
-    segs.push({ c, s, e: s + len, at: acc }); acc += len;
+    segs.push({ c, s, e: s + len, at: acc, dup: segs.some(x => x.c === c) }); acc += len;
     if (acc >= max - .3) break;
   }
   const total = acc, shop = o.shopEnd;
@@ -490,7 +546,7 @@ function makePlan(clips, o, song) {
   return { segs, total, beat, tm: { tIn, tOut, endAt, pop: !!beat } };
 }
 
-function open({ files, shop, mode, opts }) {
+function open({ files, shop, mode, opts, analyze }) {
   return new Promise(done => {
     const host = document.createElement('div'); document.body.appendChild(host);
     const root = host.attachShadow({ mode: 'open' });
@@ -501,6 +557,22 @@ function open({ files, shop, mode, opts }) {
     const SHOP = shop || '';
     let result = null, closed = false, busy = false, clips = [], made = '', song = null, own = null, preview = null, noFast = false;
     if (window.VideoEncoder) loadMB().catch(() => {});   // 選んでいるあいだに読んでおく
+    if (analyze) loadFace().catch(() => {});
+    let ai = null, aiP = null, titleTouched = false;
+    const aiMsg = (h, wait) => { const el = $('aiwhy'); el.hidden = !h; el.innerHTML = h || ''; el.classList.toggle('wait', !!wait); };
+    function startAI() {
+      if (!analyze || !clips.length) return;
+      aiMsg('<b>AI</b>動画を見ています…', true);
+      aiP = (async () => {
+        const fr = await stills(clips); if (closed) return null;
+        const r = await analyze({ frames: fr.map(f => ({ clip: f.clip, t: f.t, b64: f.b64 })), clips: clips.length });
+        if (closed || !r || !r.order) return null;
+        r.frames = fr.map(f => ({ clip: f.clip, t: f.t })); ai = r;
+        aiMsg(`<b>AI</b>${esc(r.kind ? r.kind + 'の動画。' : '')}${esc(r.reason || '')}`);
+        if (r.title && !titleTouched && !o.title) { o.title = r.title; $('ttl').value = r.title; drawOpts(); if (!busy) drawPreview(); }
+        return r;
+      })().catch(() => { aiMsg(''); return null; });
+    }
     const files5 = [...files].slice(0, 5);
     const m0 = mode || (files5.length > 1 ? 'auto' : 'keep');
     const o = Object.assign({ mode: m0, title: '', shopEnd: m0 === 'auto' && !!SHOP, music: 'none', sync: true }, opts || {});   // 店名は、おまかせのときだけはじめから入れる
@@ -561,7 +633,7 @@ function open({ files, shop, mode, opts }) {
       drawOpts(); drawPreview();
     };
     $('mode').onclick = e => { const b = e.target.closest('button'); if (!b || busy) return; o.mode = b.dataset.v; changed(); };
-    $('ttl').oninput = () => { o.title = $('ttl').value.trim(); changed(); };
+    $('ttl').oninput = () => { titleTouched = true; o.title = $('ttl').value.trim(); changed(); };
     $('shopEnd').onclick = () => { if (busy) return; o.shopEnd = !o.shopEnd; changed(); };
     $('sync').onclick = () => { if (busy) return; o.sync = !o.sync; changed(); };
     $('mus').onclick = async e => {
@@ -745,7 +817,8 @@ function open({ files, shop, mode, opts }) {
         if (songOn) { $('msg').textContent = '音楽を用意しています…'; song = o.music === 'own' ? own : await makeSong(o.music, auto ? 21 : 61); }
         else song = null;
         if (o.music === 'orig') { $('msg').textContent = '元の音を読みこんでいます…'; await Promise.all(clips.map(audioOf)); }
-        const P = makePlan(clips, o, song), segs = P.segs, total = P.total, beat = P.beat;
+        if (aiP && !ai && o.mode === 'auto') { $('msg').textContent = 'AI が動画を見ています…'; await Promise.race([aiP, sleep(4000)]); }   // 待つのは4秒まで
+        const P = makePlan(clips, o, song, ai), segs = P.segs, total = P.total, beat = P.beat;
         if (!segs.length) throw new Error('short');
         const needCrop = segs.some(sg => Math.abs(sg.c.w / sg.c.h - 9 / 16) > .02);
         const trimmed = segs.some(sg => sg.s > .05 || sg.e < sg.c.dur - .05);
@@ -849,7 +922,7 @@ function open({ files, shop, mode, opts }) {
         const w0 = performance.now(); let lastBeat = -1, lastSec = -1;
         for (const [k, sg] of segs.entries()) {
           const c = sg.c, len = sg.e - sg.s;
-          if (FAST) await sg.fd.start(sg.s, sg.e); else c.play();
+          if (FAST) await sg.fd.start(sg.s, sg.e); else { if (sg.dup || sg.hook) await c.seek(sg.s); c.play(); }
           let lastYield = performance.now(), lastUi = 0;
           while (!closed) {
             if (FAST) {
@@ -955,11 +1028,11 @@ function open({ files, shop, mode, opts }) {
         $('msg').textContent = files.length > 5 ? '動画は5本までつなげます' : '';
         if (opts == null && o.mode === 'keep') o.music = 'orig';   // そのまま使うときは、はじめは元の音
         await Promise.all(clips.map(c => c.seek(o.mode === 'auto' && c.dur > 2 ? Math.min(.5, c.dur * .1) : 0)));
-        $('idle').hidden = true; drawOpts(); drawPreview();
+        $('idle').hidden = true; drawOpts(); drawPreview(); startAI();
         Promise.all(clips.map(audioOf)).then(() => { if (!closed) { drawOpts(); } });
       } catch (err) { $('msg').textContent = '読みこめない動画がありました'; $('idle').hidden = true; }
     })();
   });
 }
-return { open, supported, warm };
+return { open, supported, warm, stills, loadFace };   // stills・loadFace はテスト用にも出す
 })();

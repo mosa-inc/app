@@ -11,12 +11,12 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
  * ・動画の道具 mb.js・フォント：一度読んだらスマホに置いておく（版の番号つきなので古くならない）
  * ・画像：スマホのものをすぐ出し、うしろで新しくする
  * ・画面と部品（html・js）：いつも新しいものを読む。電波が弱いときだけスマホのもの */
-const CACHE = 'mosa-v1';
+const CACHE = 'mosa-v1';   // 道具の中身を変えたら、ファイル名の ?v= を上げる
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.origin === location.origin) {
-    if (/\/mb\.js$/.test(u.pathname)) return e.respondWith(cacheFirst(r));
+    if (/\/(mb|face)\.js$|\/mp\//.test(u.pathname)) return e.respondWith(cacheFirst(r));   // 動画の道具・顔を見つける道具
     if (/\.(png|webp|jpg|svg)$/.test(u.pathname)) return e.respondWith(staleWhile(r));
     if (/\.(html|js|webmanifest)$|\/$/.test(u.pathname) && !/\/sw\.js$/.test(u.pathname) && !u.searchParams.has('check')) return e.respondWith(netFirst(r));
     return;
