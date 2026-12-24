@@ -1,0 +1,13 @@
+{
+  "name": "MOSA",
+  "short_name": "MOSA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF8F6",
+  "theme_color": "#FBF8F6",
+  "lang": "ja",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-title" content="MOSA">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
@@ -736,6 +739,29 @@
   .shoplist button[aria-current="true"]{background:#7C68EE;border-color:#7C68EE;color:#fff;box-shadow:0 10px 20px -10px rgba(124,104,238,.8)}
   .shoplist button[aria-current="true"] small{color:rgba(255,255,255,.85)}
   .shopadd{height:48px;border-radius:999px;border:0;background:rgba(124,104,238,.12);color:#5B4BC4;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+  /* お知らせ（12/24 まなさん：スマホの通知） */
+  .pushbox{margin:4px 0 12px;padding:16px;border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(244,237,239,.5));border:1.5px solid var(--edge);box-shadow:0 18px 26px -18px rgba(70,60,90,.45)}
+  .pushbox .ph{display:flex;align-items:center;gap:12px}
+  .pushbox .ph .ico{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#9C8BFF,#7C68EE);box-shadow:0 8px 14px -8px rgba(124,104,238,.9)}
+  .pushbox .ph .ico svg{width:22px;height:22px}
+  .pushbox .ph b{display:block;font-size:15.5px}
+  .pushbox .ph small{display:block;font-size:12px;color:#8C8189;line-height:1.5;margin-top:2px}
+  .pushbox .pon{margin-left:auto;flex:none;font-size:12px;font-weight:700;color:#3E8E8E;background:rgba(125,203,203,.25);padding:4px 10px;border-radius:999px}
+  .pushbox .pgo{width:100%;height:52px;margin-top:12px;border:0;border-radius:999px;cursor:pointer;font:inherit;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#9C8BFF,#7C68EE);box-shadow:0 12px 20px -12px rgba(124,104,238,.95)}
+  .pushbox .pgo:disabled{opacity:.6}
+  .pushbox .prow{display:flex;gap:8px;margin-top:10px}
+  .pushbox .prow button{flex:1;height:42px;border-radius:999px;border:1.5px solid var(--edge);background:rgba(255,255,255,.7);font:inherit;font-size:14px;font-weight:700;color:var(--purple);cursor:pointer}
+  .pushbox .prow button.quiet{color:#8C8189}
+  .pushbox ol{margin:12px 0 0;padding:0;list-style:none;counter-reset:s}
+  .pushbox ol li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.55;padding:5px 0}
+  .pushbox ol li::before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--purple);background:rgba(124,104,238,.12)}
+  .pushbox ol svg{width:16px;height:16px;vertical-align:-3px;color:#2f7cf6}
+  .pushbox .pcode{margin-top:10px;text-align:center;padding:12px;border-radius:18px;background:rgba(255,255,255,.8)}
+  .pushbox .pcode b{display:block;font-size:30px;letter-spacing:.22em;color:var(--purple);font-variant-numeric:tabular-nums}
+  .pushbox .pcode small{font-size:12px;color:#8C8189}
+  .pushbox .pnote{font-size:12px;color:#8C8189;margin:10px 2px 0;line-height:1.6}
+  .linkjoin{display:grid;gap:10px;margin-top:6px}
+  .linkjoin[hidden]{display:none}
   .joinback{display:block;margin:4px auto 0;padding:6px 12px;border:0;background:none;font:inherit;font-size:14px;color:#8C8189;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .joinback[hidden]{display:none}
   .hok{height:52px}
@@ -851,6 +877,11 @@
         <div class="f"><label for="joinCode">お店の番号<small class="ex">※6けた</small></label><input id="joinCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
         <div class="f"><label for="joinStaff">お名前<small class="ex">※ご自分のお名前</small></label><input id="joinStaff" type="text" maxlength="20" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>
         <button class="save" type="submit">この端末を登録</button>
+        <button class="joinback" type="button" id="linkOpen">前のスマホ・Safari で使っていた方</button>
+        <div class="linkjoin" id="linkJoin" hidden>
+          <div class="f"><label for="linkCode">引き継ぐ番号<small class="ex">※前の画面の「お知らせ」に出る6けた</small></label><input id="linkCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+          <button class="save" type="button" id="linkGo">引き継ぐ</button>
+        </div>
         <button class="joinback" type="button" id="joinBack" hidden>もどる</button>
       </form>
       <input id="file" type="file" hidden aria-label="写真を選ぶ">
@@ -954,6 +985,7 @@
         <h2>初期設定</h2>
         <button class="close" type="button" id="closeBtn" aria-label="とじる">×</button>
       </div>
+      <div class="pushbox" id="pushBox"></div>
       <form id="setForm" autocomplete="off"></form>
       <div class="mlogo footlogo"><img src="logo.webp" alt="MOSA" draggable="false"></div>
       <nav class="foot"><a href="privacy.html">プライバシーポリシー</a><a href="data-deletion.html">データの削除</a></nav>
@@ -2160,7 +2192,8 @@ list.addEventListener('click', e => {
   if(e.target.closest('[data-openbox]')){ boxBtn.click(); return; }
   const hd = e.target.closest('[data-hand]');
   if(hd && !hd.disabled){ const k = hd.dataset.hand, on = !handOn(k); handPick[k] = on; store.set('handMusic', on ? '1' : '0');
-    hd.setAttribute('aria-pressed', on); hd.querySelector('small').textContent = on ? HAND_ON : HAND_OFF; return; }
+    hd.setAttribute('aria-pressed', on); hd.querySelector('small').textContent = on ? HAND_ON : HAND_OFF;
+    if(on) pushNudge(); return; }
   const b = e.target.closest('[data-save]'); if(b && !b.disabled) saveCard(b.dataset.save, b);
 });
 /** いま保存できるカード（写真・文がそろっている） */
@@ -2817,6 +2850,127 @@ function saveFx(btn, st){
 document.addEventListener('touchstart', ()=>{}, { passive:true });   // iPhone でも押したときの沈みが出るように
 
 // ---------- はじめての登録・開いたとき ----------
+// ---------- スマホのお知らせ（12/24 まなさん）----------
+// 受付係が中身なしの知らせを送る → sw.js が受付係に「何の知らせか」を聞いて出す。
+// iPhone はホーム画面に追加した MOSA でだけ届く（iOS 16.4 から）。Safari とホーム画面は別の入れ物なので、番号で引き継ぐ。
+const BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+const SHARE_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isHomeApp = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let swReg = null, pushSub = null, linkCode = null;
+function swKv(v){
+  return new Promise(ok => { try{
+    const r = indexedDB.open('mosa-sw', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, 'push'); tx.oncomplete = () => ok(true); tx.onerror = () => ok(false); };
+    r.onerror = () => ok(false);
+  }catch(e){ ok(false); } });
+}
+/** sw.js が受付係に聞くときの合鍵（登録しているお店みんな） */
+function swTokens(){ const t = new Set(myShops().map(x => x.t)); if(store.get('deviceToken')) t.add(store.get('deviceToken')); return [...t]; }
+async function swSetup(){
+  if(!LIVE || !('serviceWorker' in navigator)) return;
+  try{
+    swReg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    await swKv({ gas: CFG.GAS_URL, tokens: swTokens() });
+    if(canPush()) pushSub = await swReg.pushManager.getSubscription();
+  }catch(e){ swReg = null; }
+  paintPush();
+}
+const b64ToU8 = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function enablePush(btn){
+  if(btn) btn.disabled = true;
+  try{
+    if(!LIVE){ demoPushOn = true; paintPush(); toast('見本：本番では、このスマホに知らせが届きます'); return; }
+    if(!swReg) await swSetup();
+    if(!swReg || !canPush()) throw new Error('このブラウザでは知らせを受けられません');
+    const perm = await Notification.requestPermission();
+    if(perm !== 'granted') throw new Error(perm === 'denied' ? '知らせが止められています。スマホの「設定」→ 通知 → MOSA をオンにしてください' : '知らせの許可がまだです');
+    const { key } = await api('pushKey');
+    pushSub = (await swReg.pushManager.getSubscription()) || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+    await api('pushSave', { sub: pushSub.toJSON() });
+    await swKv({ gas: CFG.GAS_URL, tokens: swTokens() });
+    paintPush();
+    api('pushTest', { endpoint: pushSub.endpoint }).catch(() => {});
+    toast('オンにしました。ためしの知らせを送ります');
+  }catch(err){ toast(err.message); }
+  if(btn) btn.disabled = false;
+}
+async function disablePush(){
+  if(!LIVE){ demoPushOn = false; paintPush(); return; }
+  try{ if(pushSub){ const ep = pushSub.endpoint; await pushSub.unsubscribe(); pushSub = null; api('pushOff', { endpoint: ep }).catch(() => {}); } }catch(e){}
+  paintPush(); toast('お知らせをやめました');
+}
+let demoPushOn = false;
+const pushOn = () => LIVE ? !!(pushSub && typeof Notification !== 'undefined' && Notification.permission === 'granted') : demoPushOn;
+function paintPush(){
+  const el = $('#pushBox'); if(!el) return;
+  const head = (sub, on) => `<div class="ph"><span class="ico" aria-hidden="true">${BELL}</span><span><b>お知らせ</b><small>${sub}</small></span>${on ? '<span class="pon">オン</span>' : ''}</div>`;
+  if(pushOn()){
+    el.innerHTML = head('「仕上げの時間」になったら、アプリを閉じていてもこのスマホに届きます', true)
+      + `<div class="prow"><button type="button" data-ptest>ためしに送る</button><button type="button" class="quiet" data-poff>やめる</button></div>`;
+    return;
+  }
+  if(LIVE && isIOS && !isHomeApp()){
+    // iPhone の Safari：ホーム画面に追加してからでないと届かない
+    el.innerHTML = head('iPhone は、ホーム画面に追加した MOSA に届きます', false)
+      + `<ol><li><span>下のまん中の ${SHARE_I}（共有）を押す</span></li><li><span>「ホーム画面に追加」→「追加」</span></li><li><span>ホーム画面の MOSA を開き、「前のスマホ・Safari で使っていた方」に下の番号を入れる</span></li></ol>`
+      + (linkCode ? `<div class="pcode"><b>${linkCode}</b><small>10分のあいだ使えます</small></div>` : `<div class="prow"><button type="button" data-plink>引き継ぐ番号を出す</button></div>`)
+      + `<p class="pnote">ホーム画面の MOSA を開いたら、この「お知らせ」でオンにします。</p>`;
+    return;
+  }
+  if(LIVE && !canPush()){ el.innerHTML = head('このブラウザでは知らせを受けられません。アプリを開いたときに画面でお知らせします', false); return; }
+  const denied = LIVE && Notification.permission === 'denied';
+  el.innerHTML = head(denied ? '知らせが止められています。スマホの「設定」→ 通知 → MOSA をオンにしてください' : '「仕上げの時間」になったら、アプリを閉じていてもこのスマホにお知らせします', false)
+    + (denied ? '' : `<button type="button" class="pgo" data-pon>お知らせをオンにする</button>`);
+}
+$('#pushBox').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.hasAttribute('data-pon')) enablePush(b);
+  else if(b.hasAttribute('data-poff')) disablePush();
+  else if(b.hasAttribute('data-ptest')){
+    if(!LIVE){ toast('見本：本番では、このスマホに知らせが届きます'); return; }
+    b.disabled = true; try{ await api('pushTest', { endpoint: pushSub.endpoint }); toast('送りました'); }catch(err){ toast(err.message); } b.disabled = false;
+  }
+  else if(b.hasAttribute('data-plink')){
+    b.disabled = true;
+    try{ const out = await api('linkStart', { tokens: swTokens() }); linkCode = out.code; paintPush(); setTimeout(() => { linkCode = null; paintPush(); }, 10 * 60000); }
+    catch(err){ toast(err.message); b.disabled = false; }
+  }
+});
+/** 「曲はインスタでつける」をオンにしたとき：まだ知らせを受けていなければ、さそう */
+let nudged = false;
+function pushNudge(){
+  if(pushOn() || nudged) return; nudged = true;
+  if(LIVE && isIOS && !isHomeApp()){ toast('ホーム画面に追加すると、時間になったらスマホに知らせが届きます（初期設定の「お知らせ」）'); return; }
+  if(LIVE && (!canPush() || Notification.permission === 'denied')) return;
+  enablePush();
+}
+// 通知を押して開いたとき：仕上げの板をすぐ出す
+function finishFromPush(){
+  let n = 0; const t = setInterval(() => { const p = handNow()[0]; if(p || ++n > 40){ clearInterval(t); if(p) openFinish(p.postId); } }, 250);
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.kind === 'finish') finishFromPush(); });
+if(/[?&]finish=1/.test(location.search)){ history.replaceState(null, '', location.pathname); finishFromPush(); }
+
+// ---------- 引き継ぎ（Safari → ホーム画面の MOSA・2台目のスマホ）----------
+$('#linkOpen').addEventListener('click', () => { const l = $('#linkJoin'); l.hidden = !l.hidden; if(!l.hidden) $('#linkCode').focus(); });
+$('#linkGo').addEventListener('click', async e => {
+  const btn = e.currentTarget; btn.disabled = true;
+  try{
+    const res = await fetch(CFG.GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action:'linkJoin', code: $('#linkCode').value }) });
+    const out = await res.json();
+    if(!out.ok) throw new Error(out.error);
+    const l = myShops(); out.devices.forEach(d => l.push({ t: d.token, shop: d.shop, staff: d.staff }));
+    store.set('shops', JSON.stringify(l));
+    store.set('deviceToken', out.devices[0].token);
+    location.reload(); return;
+  }catch(err){ toast(err.message); }
+  btn.disabled = false;
+});
+
 function showJoin(){
   app.classList.add('is-join');
   $('#join').hidden = false;
@@ -2843,13 +2997,14 @@ $('#join').addEventListener('submit', async e=>{
 
 function paintMe(){
   if(!ME) return;
-  if(LIVE){ store.set(meKey(), JSON.stringify(ME)); rememberShop(); }   // 次に開いたとき、すぐ出せるように（12/15）
+  if(LIVE){ store.set(meKey(), JSON.stringify(ME)); rememberShop(); if(swReg) swKv({ gas: CFG.GAS_URL, tokens: swTokens() }); }   // 次に開いたとき、すぐ出せるように（12/15）
   $('#shopName').textContent = '';   // 右上は本人の名前だけ（名前は SNS ごと・12/20 まなさん）
   $('#staffName').textContent = ME.staff;
   drawIcons();
 }
 
 async function load(){
+  paintPush(); swSetup();
   if(!LIVE){ $('#shopName').textContent = ''; $('#staffName').textContent = 'みさき'; drawIcons(); render(); return; }
   if(!store.get('deviceToken')){ showJoin(); return; }
   // 前に開いたときの中身をすぐ出し、新しい中身が届いたら入れかえる（見本の店名が出ない・待たない・12/15）
