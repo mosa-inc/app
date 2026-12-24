@@ -399,6 +399,7 @@
   .fld .cnt.over{color:#E0475B;font-weight:700}
   .fld .cnt.warn{color:#C98A2B;font-weight:700}
   /* 今まで使った＃：タップで入れる・もう一度で外す */
+  .kwpick button{border-color:rgba(124,104,238,.35)}
   .tagpick{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 8px}
   .tagpick button{height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(124,104,238,.28);background:rgba(255,255,255,.55);color:#5B4BC4;font:inherit;font-size:12.5px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s,transform .2s}
   .tagpick button[aria-pressed="true"]{background:#7C68EE;border-color:#7C68EE;color:#fff;transform:translateY(-1px);box-shadow:0 6px 12px -6px rgba(124,104,238,.7)}
@@ -921,6 +922,8 @@
       <div class="hhd"><span id="hTitle">ハッシュタグ</span><small id="hCnt"></small></div>
       <div class="hsel" id="hSel" aria-live="polite"></div>
       <div class="hin"><input id="hIn" type="text" placeholder="＃を自分で書く" aria-label="＃を自分で書く" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" enterkeyhint="done"><button type="button" id="hAdd">足す</button></div>
+      <p class="tlb" id="hKwLb">よく探されている＃</p>
+      <div class="tagpick kwpick" id="hKw" role="group" aria-label="よく探されている＃"></div>
       <p class="tlb" id="hCandLb">今まで使った＃</p>
       <div class="tagpick" id="hCand" role="group" aria-label="今まで使った＃"></div>
       <button type="button" class="tok hok" id="hOk">決める</button>
@@ -1344,6 +1347,8 @@ function clean(text, sy, st = (ME && ME.settings) || {}){
   if(avoid.includes('！')) text = text.replace(/[!！]/g, '。').replace(/。。/g, '。');
   return text;
 }
+/** 店名の行：お店の場所があれば「恵比寿の美容室 〇〇です。」（近くで探す人に見つけてもらう・12/25） */
+function shopLine(st){ const a = String(st.area || '').trim(), n = st.shopName || ''; return a && !n.includes(a) ? `${a}の美容室 ${n}です。` : `${n}です。`; }
 function draftFor(key, stKey = key){
   const id = snsOf(key);
   const st = accSt(stKey);
@@ -1357,7 +1362,7 @@ function draftFor(key, stKey = key){
     const staff = (ME && ME.staff) || '';
     const emo = sy && sy.emoji ? (sy.emojis[0] || '✨') : '';
     const opener = own && own.count >= 3 && own.opener ? own.opener
-      : who!=='shop' ? `${shop}の${staff}です。` : (sy && sy.opener) || `${shop}です。`;
+      : who!=='shop' ? `${shop}の${staff}です。` : (sy && sy.opener) || shopLine(st);
     // 型（12/11）：1行目は何の知らせか／だれに向けてか／最後に「次にすること」を1つだけ（CTA は SNS ごとに vals で足す）
     // 1行目は、その人がよく書くメニューを使う。投稿が少ない人は、よく伸びる型（buzz）を使う
     const learnt = own && own.count ? own : shopStyle;
@@ -1381,7 +1386,7 @@ function draftFor(key, stKey = key){
     return { body: clean(lines.join('\n'), sy, st), tags: tags.join(' ') };
   }
   const hw = hintWords();
-  lines.push(hw.length ? `【${hw.join('×')}】` : '【新しいスタイルのご紹介】', hw.length ? `${hw.join('・')}のイメージで仕上げました。` : 'イメージを変えたい方へ。', '', `${shop}です。`);
+  lines.push(hw.length ? `【${hw.join('×')}】` : '【新しいスタイルのご紹介】', hw.length ? `${hw.join('・')}のイメージで仕上げました。` : 'イメージを変えたい方へ。', '', shopLine(st));
   alwaysLines(st).forEach(l => lines.push(l));
   return { body: clean(lines.join('\n'), null, st), tags: (st.igTags||'').split(/\s+/).filter(t=>t.startsWith('#')).join(' ') };
 }
@@ -1446,6 +1451,7 @@ async function aiDraft(key, hint){
         api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint }),
         new Promise((_, no) => setTimeout(() => no(new Error('ai_slow')), AI_WAIT)) ]);
       fields = out.fields || {};
+      if(out.tags && out.tags.length) aiTags[key] = out.tags;   // ＃の板の「よく探されている＃」に使う
     }
   }catch(err){
     if(err.message === 'ai_not_ready') tmpl = true;
@@ -1537,6 +1543,10 @@ const sbAuthorFor = () => store.get('sbAuthor') === 'shop' || !sbWhoOpts().inclu
 const pickOpts = d => [...(d.none ? [d.none] : []), ...((d.pick && d.pick()) || [])];
 const pickEmpty = d => d.pick && !(d.pick() || []).length;
 
+/** よく探されている＃（受付係の言葉の表から。AI の下書きをしたカードは、その内容に合う言葉） */
+const aiTags = {};
+const DEMO_KW = ['#透明感カラー', '#似合わせカット', '#髪質改善', '#ブリーチなしカラー', '#顔周りレイヤー', '#ショートボブ', '#くびれヘア', '#白髪ぼかし'];
+function trendTags(key){ return aiTags[key] || (LIVE ? ((ME && ME.kw && ME.kw.tags) || []) : DEMO_KW); }
 /** 今まで使った＃（学んだタグ・お店のいつものタグ・よく伸びるタグ）。タップで選べるようにする */
 function usedTags(key){
   const id = snsOf(key), who = baseKey(key).split(':')[1] || 'shop', st = (ME && ME.settings) || {};
@@ -1906,7 +1916,11 @@ function paintTags(){
   c.classList.toggle('over', !!d.tags && n > max);
   $('#hSel').innerHTML = n ? hWork.map(t => `<button type="button" data-hrm="${esc(t)}" aria-label="${esc(t)} を外す">${esc(t)}<i aria-hidden="true">×</i></button>`).join('')
     : `<em>下から選ぶか、自分で書いてください</em>`;
-  const cand = [...new Set([...myTags(), ...usedTags(hFor.key)])].filter(Boolean).slice(0, 30);
+  // よく探されている＃（SEO・12/25 まなさん：最優先）：AI の下書きのときの言葉 → 今週の表
+  const kw = trendTags(hFor.key).filter(t => !hWork.includes(t) || true).slice(0, 10);
+  $('#hKwLb').hidden = !kw.length;
+  $('#hKw').innerHTML = kw.map(t => `<button type="button" data-hpick="${esc(t)}" aria-pressed="${hWork.includes(t)}">${esc(t)}</button>`).join('');
+  const cand = [...new Set([...myTags(), ...usedTags(hFor.key)])].filter(t => t && !kw.includes(t)).slice(0, 30);
   $('#hCandLb').hidden = !cand.length;
   $('#hCand').innerHTML = cand.map(t => `<button type="button" data-hpick="${esc(t)}" aria-pressed="${hWork.includes(t)}">${esc(t)}</button>`).join('');
 }
@@ -2724,6 +2738,8 @@ function groups(){
       fText('shopName','店名', SHOP_EX,'text', st.shopName || '') +
       (st.shopName && st.shopNameFrom === 'sb' ? hint('サロンボードから読み取りました') : '') +
       fText('bookUrl','予約ページのURL','https://beauty.hotpepper.jp/…','url', st.bookUrl||'') +
+      fText('area','お店の場所（駅名・地名）','※例：恵比寿','text', st.area || '') +
+      hint('文に自然に入れて、近くで探している人に見つけてもらいます') +
       fArea('always','いつも入れる言葉','※1行に1つ') + phraseHtml() +
       fText('never','使わない言葉','例：激安、絶対','text', st.never||'')},
     {icon:sn('ig'), body:
