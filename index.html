@@ -557,6 +557,61 @@
   .pved input:focus,.pved textarea:focus{border-color:var(--purple);box-shadow:0 0 0 4px rgba(124,104,238,.12)}
   .pved .n{justify-self:end;font-size:12px;color:#8C8189}
   .pved .n.over{color:#E0475B;font-weight:700}
+  /* インスタで仕上げる（12/24 まなさん：トレンドの曲はインスタのアプリでつける） */
+  .handtg{display:flex;align-items:center;gap:10px;width:100%;margin:2px 0 10px;padding:10px 14px;border-radius:20px;cursor:pointer;text-align:left;font:inherit;color:var(--ink);
+    background:rgba(255,255,255,.62);border:1.5px solid rgba(255,255,255,.9);box-shadow:0 8px 18px -14px rgba(60,40,90,.4);transition:background .25s,border-color .25s}
+  .handtg .ico{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#C9C2D6,#B3ABC4)}
+  .handtg .ico svg{width:19px;height:19px}
+  .handtg span{flex:1;min-width:0}
+  .handtg b{display:block;font-size:14.5px}
+  .handtg small{display:block;font-size:12px;line-height:1.5;color:#8C8189;margin-top:1px}
+  .handtg .sw{flex:none;width:44px;height:26px;border-radius:999px;background:rgba(140,129,137,.28);position:relative;transition:background .25s}
+  .handtg .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(60,40,90,.3);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+  .handtg[aria-pressed=true]{background:rgba(255,255,255,.85);border-color:rgba(124,104,238,.35)}
+  .handtg[aria-pressed=true] .ico{background:var(--g)}
+  .handtg[aria-pressed=true] .sw{background:var(--purple)}
+  .handtg[aria-pressed=true] .sw::after{transform:translateX(18px)}
+  .handtg:disabled{cursor:default;opacity:.7}
+  .handbar{position:fixed;left:max(14px,env(safe-area-inset-left));right:calc(max(14px,env(safe-area-inset-right)) + 62px);bottom:max(18px,env(safe-area-inset-bottom));z-index:16;
+    display:flex;align-items:center;gap:10px;min-height:50px;padding:7px 8px 7px 12px;border-radius:999px;cursor:pointer;font:inherit;color:var(--ink);text-align:left;
+    background:rgba(255,255,255,.78);border:1.5px solid rgba(255,255,255,.95);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    box-shadow:0 14px 30px -14px rgba(60,40,90,.5);transform:translateY(0);opacity:1;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .35s}
+  .handbar[hidden]{display:flex !important;transform:translateY(130%);opacity:0;pointer-events:none}
+  .handbar .ico{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%)}
+  .handbar .ico svg{width:18px;height:18px}
+  .handbar span{flex:1;min-width:0;font-size:13.5px;font-weight:700;line-height:1.35}
+  .handbar span small{display:block;font-weight:500;font-size:11.5px;color:#8C8189}
+  .handbar em{flex:none;font-style:normal;font-size:13.5px;font-weight:700;color:#fff;padding:9px 13px;border-radius:999px;background:linear-gradient(135deg,#9C8BFF,#7C68EE)}
+  body:has(.dock.on) .handbar{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px)}
+  .bx .st.hand,.st.hand{color:var(--purple);background:rgba(124,104,238,.12)}
+  .bx .st.handnow,.st.handnow{color:#fff;background:linear-gradient(135deg,#9C8BFF,#7C68EE)}
+  .fsheet{z-index:72}
+  .fsheet .tcard{gap:12px;padding:20px 18px 18px;max-height:min(92vh,760px);overflow:auto}
+  .fhd{display:flex;align-items:center;gap:10px}
+  .fhd .ic{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:var(--g)}
+  .fhd .ic svg{width:20px;height:20px}
+  .fhd b{display:block;font-size:16.5px}
+  .fhd small{display:block;font-size:12.5px;color:#8C8189}
+  .fhd .close{margin-left:auto;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:18px;cursor:pointer;color:var(--ink)}
+  .fmain{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
+  .fvid{width:96px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:linear-gradient(160deg,#E9DEF0,#CFE6EE);display:grid;place-items:center;color:#8C7FA6;font-size:11px;text-align:center}
+  .fvid video{width:100%;height:100%;object-fit:cover;display:block}
+  .ftext{margin:0;max-height:170px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.65;padding:10px 12px;border-radius:16px;background:#fff;border:1px solid var(--edge)}
+  .fsteps{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+  .fsteps li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:center;font-size:13.5px;line-height:1.5}
+  .fsteps li i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--purple);background:rgba(124,104,238,.12)}
+  .fsteps li.ok i{color:#fff;background:var(--purple)}
+  .fgo{height:56px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-size:16.5px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%);box-shadow:0 14px 24px -14px rgba(214,36,159,.7)}
+  .fgo svg{width:20px;height:20px}
+  .fsub{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:12.5px}
+  .fsub a,.fsub button{border:0;background:none;padding:4px 2px;font:inherit;color:var(--purple);font-weight:700;text-decoration:none;cursor:pointer}
+  .fbtns{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+  .fbtns button{height:52px;border-radius:999px;font:inherit;font-size:15.5px;font-weight:700;cursor:pointer}
+  .fbtns .later{color:var(--ink);background:rgba(255,255,255,.85);border:1.5px solid rgba(255,255,255,.95)}
+  .fbtns .done{color:var(--purple);background:#fff;border:1.5px solid rgba(124,104,238,.4)}
+  .fbtns .done.ready{color:#fff;border-color:transparent;background:linear-gradient(135deg,#9C8BFF,#7C68EE);box-shadow:0 12px 22px -12px rgba(124,104,238,.8)}
+  .fbtns .done:disabled{opacity:.55}
   /* 取り消すか確かめる板 */
   .csheet{z-index:70}
   .csheet .tcard{gap:14px;padding:22px 20px 20px}
@@ -598,6 +653,7 @@
   .bx li.erased .th,.bx li.erased .t1{opacity:.45}
   .bx .act{grid-row:2;grid-column:3;justify-self:end;border:0;background:none;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;color:#8C8189;padding:4px 2px;text-decoration:none}
   .bx a.act{color:var(--purple)}
+  .bx .act.fin{color:#fff;background:linear-gradient(135deg,#9C8BFF,#7C68EE);padding:7px 13px;margin:-6px 0;box-shadow:0 8px 16px -10px rgba(124,104,238,.8)}
   .bxempty{margin:28px 0;text-align:center;font-size:14px;color:#8C8189}
   /* SNS ごとの写真 */
   .cimg{position:relative;display:block;width:100%;aspect-ratio:4/5;max-height:340px;border-radius:20px;overflow:hidden;margin:0 0 10px;cursor:pointer;
@@ -904,6 +960,11 @@
     </div>
   </aside>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <button class="handbar" id="handBar" type="button" hidden><span class="ico" aria-hidden="true"></span><span id="handBarT"></span><em>仕上げる</em></button>
+  <div class="tsheet hsheet fsheet" id="fsheet" aria-hidden="true">
+    <div class="tback" data-fclose></div>
+    <div class="tcard" role="dialog" aria-labelledby="fTitle" id="fCard"></div>
+  </div>
   <button class="totop" id="toTop" type="button" aria-label="いちばん上へ"><img class="rocket" src="rocket.webp" alt="" draggable="false"></button>
 
 <script src="config.js"></script>
@@ -1586,6 +1647,16 @@ function render(){
   list.querySelectorAll('[data-lane]').forEach(l => { if(lanesAt[l.dataset.lane]) l.scrollLeft = lanesAt[l.dataset.lane]; });
   afterRender(chosen);
 }
+/** インスタで仕上げる（リールだけ）：オンにすると、時間になったらお知らせ → インスタのアプリで曲をつけて投稿（12/24 まなさん） */
+const handPick = {};
+const handOn = key => isReel(key) && !!(cardMedia[key] && cardMedia[key].video) && (key in handPick ? handPick[key] : store.get('handMusic') === '1');
+const HAND_ON = '時間になったらお知らせします。インスタで曲を選んで投稿', HAND_OFF = 'トレンドの曲を使いたいときに';
+function handTgHtml(key){
+  if(!isReel(key) || !cardMedia[key] || !cardMedia[key].video) return '';
+  const on = handOn(key);
+  return `<button type="button" class="handtg" data-hand="${key}" aria-pressed="${on}"${savedCard[key] ? ' disabled' : ''}><span class="ico" aria-hidden="true">${NOTE}</span>
+    <span><b>曲はインスタでつける</b><small>${on ? HAND_ON : HAND_OFF}</small></span><i class="sw" aria-hidden="true"></i></button>`;
+}
 function cardHtml(key, s, ks){
   const i = ks.indexOf(key), dots = ks.length > 1 ? `<span class="ldots" aria-label="${i + 1}件目／${ks.length}件">${ks.map((_, j) => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
   return `
@@ -1599,6 +1670,7 @@ function cardHtml(key, s, ks){
       ${drafting.has(key) ? `<div class="drafting" aria-live="polite"><small>文を作っています</small><div class="line"></div><div class="line"></div><div class="line"></div></div>`
         : showText(key) ? aiRowHtml(key) + formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
       <p class="hint2" data-lh="${key}"${showText(key) && linkHint(key)?'':' hidden'}>${showText(key) ? linkHint(key) : ''}</p>
+      ${handTgHtml(key)}
       <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${savedCard[key] ? `<button type="button" class="csave done" data-save="${key}" disabled>保存完了</button>` : sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
     `}</article>`;
 }
@@ -1985,7 +2057,8 @@ async function saveCard(key, btn){
     const pid = prev ? prev.postId : 'D' + Date.now() + Math.random().toString(36).slice(2, 5);
     if(prev) demoSaved = demoSaved.filter(p => p.postId !== pid);
     const dAt = at || (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; })();
-    demoSaved.unshift({ postId: pid, status: '予約', label, at: dAt.toISOString(), sns: t.s.id, who: t.who, username: '',
+    if(handOn(key)) handKeep(pid, m.file, captionOf(key));
+    demoSaved.unshift({ postId: pid, status: '予約', label, at: dAt.toISOString(), sns: t.s.id, who: t.who, username: '', hand: handOn(key),
       text: (v.title || v.body || '').split('\n')[0], img: m && !m.video ? URL.createObjectURL(m.file) : '', kind: m && m.video ? 'REELS' : 'IMAGE', more: (cardMore[key] || []).map(x => URL.createObjectURL(x.file)),
       full: t.s.id === 'sb' ? (v.body || '') : captionOf(key), title: t.s.id === 'sb' ? (v.title || '') : '', cat: t.s.id === 'sb' ? (v.cat || '') : '' });
     if(btn){ savingFx(btn); await new Promise(r => setTimeout(r, 900)); }   // 見本も「保存中」を見せる
@@ -2003,8 +2076,9 @@ async function saveCard(key, btn){
     else im = await addImages(key, images);
     const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
     writeSeq++; const out = await api('schedule', { images, habit: habitPlan(), replace: prev ? prev.postId : undefined,
-      targets: [{ sns: t.s.id, who: t.who, caption, src: srcOf(key), img: 0, imgs: im.imgs, video, keep: same || undefined, at: at ? at.toISOString() : undefined }] });
+      targets: [{ sns: t.s.id, who: t.who, caption, src: srcOf(key), img: 0, imgs: im.imgs, video, keep: same || undefined, hand: handOn(key) || undefined, at: at ? at.toISOString() : undefined }] });
     ME = { ...ME, ...out }; const sc = (out.scheduled && out.scheduled[0]) || {}; noteSaved(key, sc.label || '', sc.postId); ok = true;
+    if(handOn(key) && sc.postId) handKeep(sc.postId, m.file, caption);
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
   }
@@ -2084,6 +2158,9 @@ list.addEventListener('click', e => {
     else { delete savedCard[ag.dataset.again]; keepPlace(ag.dataset.again, render); }
     return; }
   if(e.target.closest('[data-openbox]')){ boxBtn.click(); return; }
+  const hd = e.target.closest('[data-hand]');
+  if(hd && !hd.disabled){ const k = hd.dataset.hand, on = !handOn(k); handPick[k] = on; store.set('handMusic', on ? '1' : '0');
+    hd.setAttribute('aria-pressed', on); hd.querySelector('small').textContent = on ? HAND_ON : HAND_OFF; return; }
   const b = e.target.closest('[data-save]'); if(b && !b.disabled) saveCard(b.dataset.save, b);
 });
 /** いま保存できるカード（写真・文がそろっている） */
@@ -2103,11 +2180,12 @@ $('#saveAll').addEventListener('click', async () => {
       if(reel) video = await sendVideo(m.file, p => { btn.textContent = `動画を送っています ${p}%`; });
       else im = await addImages(key, images);
       const caption = t.s.id==='sb' ? sbCaption(key) : captionOf(key);
-      tg.push({ sns: t.s.id, who: t.who, caption, src: srcOf(key), img: im.img, imgs: im.imgs, video, at: syncAt ? syncAt.toISOString() : undefined });
+      tg.push({ sns: t.s.id, who: t.who, caption, src: srcOf(key), img: im.img, imgs: im.imgs, video, hand: handOn(key) || undefined, at: syncAt ? syncAt.toISOString() : undefined });
     }
     writeSeq++; const out = await api('schedule', { images, habit: habitPlan(), targets: tg });
     ME = { ...ME, ...out };
-    keys.forEach((key, i) => { const sc = (out.scheduled && (out.scheduled[i] || out.scheduled[0])) || {}; noteSaved(key, sc.label || '', out.scheduled && out.scheduled[i] && out.scheduled[i].postId); });
+    keys.forEach((key, i) => { const sc = (out.scheduled && (out.scheduled[i] || out.scheduled[0])) || {}; noteSaved(key, sc.label || '', out.scheduled && out.scheduled[i] && out.scheduled[i].postId);
+      if(handOn(key) && out.scheduled && out.scheduled[i]) handKeep(out.scheduled[i].postId, cardMedia[key].file, tg[i].caption); });
     toast(`${keys.length}件 保存しました。${(out.scheduled && out.scheduled[0] && out.scheduled[0].label) || ''} に投稿します`); done = keys;
   }catch(err){
     toast(`保存できませんでした：${err.message}`);
@@ -2133,10 +2211,15 @@ async function fetchMe(){
 // 日時は「今日・明日」がずれないよう、その場で時刻から作る（前の日に覚えた「今日」を出さない）
 const whenOf = p => p.at && !isNaN(new Date(p.at)) ? atLabel(new Date(p.at)) : (p.label || '');
 const isDone = p => p.status === '投稿済み' || p.status === '削除済み';   // Instagram で消したものも「投稿済み」の側に（12/23）
-const STATUS_JA = { '予約': '投稿待ち', 'Muse に渡した': '投稿中', '要確認': '要確認', '投稿済み': '投稿済み', '削除済み': '消しました' };
+const STATUS_JA = { '予約': '投稿待ち', 'Muse に渡した': '投稿中', '要確認': '要確認', '投稿済み': '投稿済み', '削除済み': '消しました', '仕上げ待ち': '仕上げの時間' };
+/** インスタで仕上げるもの：時間が来たら「仕上げ待ち」（受付係が書きかえる前でも、時間で見る） */
+const stOf = p => p.hand && p.status === '予約' && tOf(p) <= Date.now() ? '仕上げ待ち' : p.status;
+const stJa = p => p.hand && stOf(p) === '予約' ? 'インスタで仕上げ' : STATUS_JA[stOf(p)] || p.status;
+const canFinish = p => !!p.hand && (p.status === '予約' || p.status === '仕上げ待ち');
 function paintBadge(){
   const n = savedList().filter(p => !isDone(p)).length, b = $('#boxBadge');
   b.textContent = n; b.hidden = !n;
+  paintHandBar();
   if(LIVE && ME){ try{ store.set(meKey(), JSON.stringify(ME)); }catch(e){} }   // 次に開いたときも、いまの中身から出す
 }
 let boxSns = null;   // 保存ボックスで見ている SNS（null＝全部。12/16 まなさん：全部を SNS ごとの枠で見せる。アイコンでしぼれる）
@@ -2161,13 +2244,14 @@ function drawBox(){
     const s = sn(p.sns) || {}, n = ps.filter(x => gkey(x) === g).length;
     const head = first ? `<li class="bxhd" data-sec="${esc(p.sns)}" style="--g:${s.g||'var(--pill)'}"><span class="ic">${s.svg||''}</span><b>${esc(s.name||'')}</b>
       <small>${p.username ? '@' + esc(p.username) : p.sns === 'sb' ? '' : p.who === 'shop' ? 'お店のアカウント' : '足したアカウント'}</small><i>${n}件</i></li>` : '';
-    const cls = p.status==='投稿済み' ? 'done' : p.status==='要確認' ? 'check' : p.status==='削除済み' ? 'gone' : '';
+    const cls = p.status==='投稿済み' ? 'done' : p.status==='要確認' ? 'check' : p.status==='削除済み' ? 'gone' : canFinish(p) ? (stOf(p) === '仕上げ待ち' ? 'handnow' : 'hand') : '';
     const thumb = p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : (s.svg || '');
     return head + `<li class="in${last ? ' end' : ''}${cls === 'gone' ? ' erased' : ''}" data-open="${esc(p.postId)}"${movable(p) ? ` data-move="${esc(g)}"` : ''}><span class="th" style="--g:${s.g||'var(--pill)'}">${thumb}${p.img ? `<span class="mini">${s.svg||''}</span>` : ''}</span>
       <span class="t1">${esc(p.text || s.name || '')}</span>
-      <span class="st ${cls}">${esc(STATUS_JA[p.status] || p.status)}</span>
+      <span class="st ${cls}">${esc(stJa(p))}</span>
       <span class="t2">${esc(whenOf(p))}${p.kind==='REELS' ? '　リール' : ''}${p.error && cls !== 'gone' ? `<span class="err">　${esc(p.error)}</span>` : ''}</span>
       ${p.permalink ? `<a class="act" href="${esc(p.permalink)}" target="_blank" rel="noopener">見る</a>`
+        : canFinish(p) ? `<button type="button" class="act fin" data-finish="${esc(p.postId)}">仕上げる</button>`
         : p.status==='予約' ? `<button type="button" class="act" data-cancel="${esc(p.postId)}">取り消す</button>` : '<span></span>'}</li>`;
   }).join('') : `<li class="bxempty" style="display:block;border:0">${boxTab === 'done' ? 'まだ投稿したものはありません' : '保存したものはありません。写真を入れて「保存」を押すと、ここに入ります'}</li>`;
 }
@@ -2192,17 +2276,98 @@ function openPost(id){
   const who = p.sns === 'sb' ? (p.author ? `投稿者：${p.author}` : '') : (p.username ? '@' + p.username : (p.who === 'shop' ? 'お店のアカウント' : '足したアカウント'));
   const text = p.full || p.text || '';
   $('#pvCard').innerHTML = `<div class="pvhd"><span class="ic" style="--g:${s.g||'var(--pill)'}">${s.svg||''}</span>
-      <span><b>${esc(whenOf(p))}　${esc(STATUS_JA[p.status] || p.status)}</b><small>${esc(s.name || '')}${who ? '　' + esc(who) : ''}</small></span>
+      <span><b>${esc(whenOf(p))}　${esc(stJa(p))}</b><small>${esc(s.name || '')}${who ? '　' + esc(who) : ''}</small></span>
       <button type="button" class="close" data-pvclose aria-label="とじる">×</button></div>
     ${p.kind === 'REELS' ? '<div class="pvreel">リール（動画）</div>' : imgs.length ? `<div class="pvimgs${imgs.length > 1 ? ' many' : ''}">${imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>` : ''}
     ${p.title ? `<p class="pvtitle">${esc(p.title)}</p>` : ''}
     ${p.cat ? `<div class="pvmeta"><span>${esc(p.cat)}</span></div>` : ''}
     ${text ? `<p class="pvtext">${esc(text)}</p>` : ''}
     ${p.error ? `<p class="terr">${esc(p.error)}</p>` : ''}
-    <div class="pvbtns">${p.status === '予約' ? `<button type="button" class="cxl" data-cancel="${esc(p.postId)}">取り消す</button>${p.kind === 'REELS' && !text ? '' : `<button type="button" class="edt" data-pvedit="${esc(p.postId)}">書き換える</button>`}` : ''}${p.permalink ? `<a class="go" href="${esc(p.permalink)}" target="_blank" rel="noopener">投稿を見る</a>` : ''}</div>`;
+    <div class="pvbtns">${canFinish(p) ? `<button type="button" class="cxl" data-cancel="${esc(p.postId)}">取り消す</button><button type="button" class="edt" data-finish="${esc(p.postId)}">インスタで仕上げる</button>` : p.status === '予約' ? `<button type="button" class="cxl" data-cancel="${esc(p.postId)}">取り消す</button>${p.kind === 'REELS' && !text ? '' : `<button type="button" class="edt" data-pvedit="${esc(p.postId)}">書き換える</button>`}` : ''}${p.permalink ? `<a class="go" href="${esc(p.permalink)}" target="_blank" rel="noopener">投稿を見る</a>` : ''}</div>`;
   pv.classList.add('on'); pv.setAttribute('aria-hidden', 'false');
 }
 function closePost(){ pv.classList.remove('on'); pv.setAttribute('aria-hidden', 'true'); }
+
+// ---------- インスタで仕上げる（12/24 まなさん） ----------
+// 動画はこの端末の中（IndexedDB）にも残しておき、時間になったら「インスタへ」で、インスタのアプリにそのまま渡す。文はコピーしておく。
+// この端末に動画がないとき（別のスマホで作った等）は、受付係の動画を保存しなおして、インスタで選ぶ。
+const handDb = (() => {
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise((ok, ng) => { const r = indexedDB.open('mosa', 1); r.onupgradeneeded = () => r.result.createObjectStore('hand'); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); }));
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, ng) => { const t = d.transaction('hand', mode), q = fn(t.objectStore('hand')); t.oncomplete = () => ok(q && q.result); t.onerror = () => ng(t.error); }); };
+  return { put: (k, v) => tx('readwrite', s => s.put(v, k)), get: k => tx('readonly', s => s.get(k)), del: k => tx('readwrite', s => s.delete(k)) };
+})();
+const handMem = {};
+function handKeep(id, file, caption){ if(!id || !file) return; handMem[id] = { file, caption }; handDb.put(id, { file, caption }).catch(() => {}); }
+function handForget(id){ delete handMem[id]; handDb.del(id).catch(() => {}); }
+async function handGet(id){ if(handMem[id]) return handMem[id]; try{ const v = await handDb.get(id); if(v) handMem[id] = v; return v || null; }catch(e){ return null; } }
+const handBar = $('#handBar'), fsheet = $('#fsheet'), fCard = $('#fCard');
+let handSeen = '';
+const handNow = () => savedList().filter(p => canFinish(p) && stOf(p) === '仕上げ待ち').sort((a, b) => tOf(a) - tOf(b));
+function paintHandBar(){
+  const now = handNow();
+  handBar.querySelector('.ico').innerHTML = NOTE;
+  $('#handBarT').innerHTML = now.length ? `仕上げの時間です${now.length > 1 ? `（${now.length}件）` : ''}<small>インスタで曲をつけて投稿</small>` : '';
+  handBar.hidden = !now.length || fsheet.classList.contains('on');
+  const sig = now.map(p => p.postId).join(',');
+  if(sig && sig !== handSeen && navigator.vibrate) try{ navigator.vibrate(30); }catch(e){}
+  handSeen = sig;
+}
+setInterval(() => { if(ME || !LIVE) paintHandBar(); }, 15000);
+handBar.addEventListener('click', () => { const p = handNow()[0]; if(p) openFinish(p.postId); });
+let finUrl = null;
+const IG_GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>';
+async function openFinish(id){
+  const p = savedList().find(x => x.postId === id); if(!p) return;
+  closePost(); if(box.classList.contains('open')) openBox(false);
+  const s = sn(p.sns) || {}, loc = await handGet(id), text = (loc && loc.caption) || p.full || p.text || '';
+  if(finUrl){ URL.revokeObjectURL(finUrl); finUrl = null; }
+  if(loc && loc.file) finUrl = URL.createObjectURL(loc.file);
+  const share = !!(loc && loc.file && navigator.canShare && (() => { try{ return navigator.canShare({ files: [loc.file] }); }catch(e){ return false; } })());
+  fsheet.dataset.id = id;
+  fCard.innerHTML = `<div class="fhd" style="--g:${s.g || 'var(--purple)'}"><span class="ic">${s.svg || ''}</span><span><b id="fTitle">インスタで仕上げる</b><small>${esc(whenOf(p))}${p.username ? '　@' + esc(p.username) : ''}</small></span>
+      <button type="button" class="close" data-fclose aria-label="とじる">×</button></div>
+    <div class="fmain"><div class="fvid">${finUrl ? `<video src="${finUrl}" muted playsinline loop autoplay></video>` : 'この端末に<br>動画がありません'}</div><p class="ftext">${esc(text) || '（文なし）'}</p></div>
+    <ol class="fsteps"><li data-st="1"><i>1</i><span>「インスタへ」を押す（文はコピーされます）</span></li><li><i>2</i><span>インスタで「リール」→ 曲をえらぶ</span></li><li><i>3</i><span>説明に文を貼りつけて「シェア」</span></li></ol>
+    ${share ? `<button type="button" class="fgo" data-fgo>${IG_GO}インスタへ</button>`
+      : `<a class="fgo" href="instagram://camera" data-fcopy>${IG_GO}文をコピーしてインスタを開く</a>`}
+    <div class="fsub">${share ? '' : finUrl ? `<a href="${finUrl}" download="reel.mp4">動画をこのスマホに保存</a>` : p.video ? `<a href="${esc(p.video)}" target="_blank" rel="noopener">動画を保存する</a>` : ''}<button type="button" data-fcopy2>文だけコピー</button></div>
+    <div class="fbtns"><button type="button" class="later" data-fclose>あとで</button><button type="button" class="done" data-fdone>投稿しました</button></div>`;
+  fsheet.classList.add('on'); fsheet.setAttribute('aria-hidden', 'false'); handBar.hidden = true;
+}
+function closeFinish(){ fsheet.classList.remove('on'); fsheet.setAttribute('aria-hidden', 'true'); const v = fCard.querySelector('video'); if(v) v.pause(); paintHandBar(); }
+function copyText(t){
+  try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).catch(() => {}); return true; } }catch(e){}
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.appendChild(ta); ta.select();
+  let ok = false; try{ ok = document.execCommand('copy'); }catch(e){} ta.remove(); return ok;
+}
+function finStep1(){ const li = fCard.querySelector('[data-st="1"]'); if(li) li.classList.add('ok'); const d = fCard.querySelector('[data-fdone]'); if(d) d.classList.add('ready'); }
+fsheet.addEventListener('click', async e => {
+  if(e.target.closest('[data-fclose]')){ closeFinish(); return; }
+  const id = fsheet.dataset.id, p = savedList().find(x => x.postId === id); if(!p) return;
+  const text = fCard.querySelector('.ftext').textContent.replace(/^（文なし）$/, '');
+  if(e.target.closest('[data-fcopy2]')){ copyText(text); toast('文をコピーしました'); return; }
+  if(e.target.closest('[data-fcopy]')){ copyText(text); finStep1(); toast('文をコピーしました。インスタで動画を選んでください'); return; }   // リンクはそのままインスタを開く
+  if(e.target.closest('[data-fgo]')){
+    copyText(text);   // 同じタップの中で：文をコピー → 動画をインスタへ（iPhone はタップの中でないとできない）
+    const loc = handMem[id];
+    try{ await navigator.share({ files: [new File([loc.file], 'reel.mp4', { type: loc.file.type || 'video/mp4' })] }); finStep1(); }
+    catch(err){ if(err && err.name !== 'AbortError') toast('インスタに渡せませんでした。「文だけコピー」と動画の保存でためしてください'); else finStep1(); }
+    return;
+  }
+  const dn = e.target.closest('[data-fdone]');
+  if(dn && !dn.disabled){
+    dn.disabled = true; dn.textContent = '記録しています…';
+    try{
+      if(LIVE){ writeSeq++; const out = await api('handDone', { postId: id }); ME = { ...ME, ...out }; }
+      else { const d = demoSaved.find(x => x.postId === id); if(d) d.status = '投稿済み'; }
+      handForget(id); closeFinish(); paintBadge(); if(box.classList.contains('open')) drawBox();
+      toast('投稿済みにしました'); quietFw();
+    }catch(err){ dn.disabled = false; dn.textContent = '投稿しました'; toast(`記録できませんでした：${err.message}`); }
+  }
+});
+document.addEventListener('keydown', e => { if(e.key==='Escape' && fsheet.classList.contains('on')){ e.stopImmediatePropagation(); closeFinish(); } }, true);
+document.addEventListener('click', e => { const f = e.target.closest('[data-finish]'); if(f){ e.stopPropagation(); openFinish(f.dataset.finish); } }, true);
 document.addEventListener('keydown', e => { if(e.key==='Escape' && pv.classList.contains('on')){ e.stopImmediatePropagation(); closePost(); } }, true);
 // 取り消すをタップ → ふわっと半透明の板で「取り消しますか？」（12/16 まなさん）
 const csheet = $('#csheet');
@@ -2234,7 +2399,7 @@ $('#cYes').addEventListener('click', () => {
   box.querySelectorAll(`[data-open="${CSS.escape(id)}"]`).forEach(li => li.classList.add('gone'));
   if(LIVE) ME = { ...ME, posts: (ME.posts || []).filter(p => p.postId !== id) };
   else demoSaved = demoSaved.filter(p => p.postId !== id);
-  resetCardOf(id);
+  resetCardOf(id); handForget(id);
   setTimeout(() => { drawBox(); paintBadge(); }, 300);
   toast('取り消しました');
   if(!LIVE) return;
