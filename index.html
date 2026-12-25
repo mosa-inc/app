@@ -811,6 +811,15 @@
   .thabit button{height:60px;border-radius:22px;cursor:pointer;font:inherit;font-size:24px;font-weight:700;color:var(--purple);font-variant-numeric:tabular-nums;
     background:#fff;border:1.5px solid rgba(124,104,238,.35);box-shadow:0 10px 18px -12px rgba(124,104,238,.6)}
   .thabit button:disabled{color:#C9C2C8;border-color:var(--edge);box-shadow:none;background:rgba(255,255,255,.5);cursor:default}
+  .thabit button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+  .thabit button small{font-size:11px;font-weight:700;color:#8F7FE0;margin-top:3px;letter-spacing:.02em}
+  .thabit button:disabled small{display:none}
+  /* おすすめの時間（12/25）：その投稿の年代がよく見る時間。いつもの時間とずれているときだけ出す */
+  .trec{display:grid;gap:8px;padding:12px;border-radius:24px;background:linear-gradient(135deg,rgba(255,214,206,.55),rgba(222,214,255,.6) 55%,rgba(204,236,255,.6))}
+  .trec[hidden]{display:none}
+  .trec .tlb{margin:0;color:#6A5BC9}
+  .trec .twhy{margin:0;font-size:12px;line-height:1.5;color:var(--ink-soft)}
+  .trec .thabit button{border-color:rgba(255,255,255,.9);box-shadow:0 10px 18px -12px rgba(124,104,238,.75)}
   .tother{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
   .tother .ttime{height:54px;font-size:22px}
   .tother .tok{height:54px;padding:0 22px;border-radius:999px;cursor:pointer;font:inherit;font-size:16px;font-weight:700}
@@ -937,6 +946,11 @@
       <div class="tdays" id="tDays" role="group" aria-label="日にち"></div>
       <p class="tlb">いつもの時間</p>
       <div class="thabit" id="tHabit" role="group" aria-label="いつもの時間"></div>
+      <div class="trec" id="tRec" hidden>
+        <p class="tlb" id="tRecLb">おすすめの時間</p>
+        <div class="thabit" id="tRecBtns" role="group" aria-label="おすすめの時間"></div>
+        <p class="twhy" id="tRecWhy"></p>
+      </div>
       <p class="tlb">ほかの時間</p>
       <div class="tother"><input id="tTime" class="ttime" type="time" step="300" aria-label="ほかの時間"><button type="button" class="tok" id="tOk">決める</button></div>
       <p class="terr" id="tErr" hidden></p>
@@ -1831,11 +1845,53 @@ function drawDays(){
     return `<button type="button" class="${w===0?'sun':w===6?'sat':''}" data-day="${n}" aria-pressed="${n===tDay}"><small>${n===0?'今日':n===1?'明日':WD[w]}</small><b>${d.getDate()}</b></button>`;
   }).join('');
 }
+// 年代と見る時間（12/25 まなさん）：投稿の文から「だれ向けか」を見立て、その年代がよく見る時間をおすすめする。
+// 数字は受付係の表 agetimes（調査隊が毎週書きかえる）。見本では、はじめの値と同じもの
+const AGE_DEMO = [
+  { sns:'all', age:'10〜20代前半', words:'成人式,卒業,入学,学生,韓国,ハイトーン,ブリーチ,インナーカラー,イヤリングカラー,ウルフ,前髪,推し,ダブルカラー,派手髪'.split(','), wd:['12:30','21:00','22:00'], we:['11:00','21:00','22:00'] },
+  { sns:'all', age:'20〜30代', words:'透明感,くすみ,グレージュ,ブラウン,ボブ,レイヤー,くびれ,韓国風パーマ,オフィス,結婚式,ブライダル,ハイライト,似合わせ'.split(','), wd:['12:00','19:30','21:00'], we:['10:00','20:00','21:30'] },
+  { sns:'all', age:'30〜40代', words:'髪質改善,縮毛矯正,酸性ストレート,時短,ママ,子育て,うねり,くせ毛,ツヤ,艶,大人,トリートメント,乾かすだけ'.split(','), wd:['09:30','13:00','21:30'], we:['09:00','20:30'] },
+  { sns:'all', age:'40代〜', words:'白髪,白髪ぼかし,白髪染め,グレイヘア,ボリューム,エイジング,頭皮,ヘッドスパ,年齢,大人ショート,ハリ,コシ'.split(','), wd:['08:00','10:00','20:00'], we:['09:00','19:00'] },
+  { sns:'all', age:'メンズ', words:'メンズ,男性,ツーブロック,センターパート,フェード,ビジネス,刈り上げ'.split(','), wd:['07:30','12:00','22:00'], we:['11:00','21:00'] },
+  { sns:'all', age:'みんな', words:[], wd:['12:00','19:00','21:00'], we:['10:00','20:00'] },
+];
+const ageRows = () => (LIVE && ME && ME.ageTimes && ME.ageTimes.length) ? ME.ageTimes : AGE_DEMO;
+function ageOf(sns, text){
+  const rows = ageRows().filter(r => r.sns === 'all' || r.sns === sns);
+  let best = null, bs = 0;
+  rows.forEach(r => { const sc = r.words.filter(w => text.includes(w)).length * 2 + (r.sns === sns ? 1 : 0);
+    if(r.words.length && sc > bs && sc >= 2){ best = r; bs = sc; } });
+  return best || rows.find(r => !r.words.length) || AGE_DEMO[AGE_DEMO.length - 1];
+}
+/** 板を開いた先（カード／同じ時間のときは選んだカードみんな）の文と、イメージの言葉 */
+function timeText(){
+  if(tFor === '*') return targets().map(t => captionOf(t.key) + ' ' + (aiHint[t.key] || '')).join('\n');
+  return typeof tFor === 'string' && !tFor.startsWith('post:') ? captionOf(tFor) + ' ' + (aiHint[tFor] || '') : '';
+}
+const timeSns = () => tFor === '*' ? ((targets()[0] || {}).s || {}).id : postOfT() ? postOfT().sns : snsOf(tFor);
+const minOf = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+const nearAny = (t, list) => list.some(x => Math.abs(minOf(x) - minOf(t)) <= 45);
 function drawHabit(){
-  $('#tHabit').innerHTML = habitTimes(dayDate(tDay).getDay(), true).map(t => {
-    const at = slotAt(tDay, t), hm = `${at.getHours()}:${pad(at.getMinutes())}`;
-    return `<button type="button" data-ht="${t}"${timeBad(at) ? ' disabled' : ''}>${hm}</button>`;
-  }).join('');
+  const w = dayDate(tDay).getDay(), mine = habitTimes(w, true);
+  const pp = postOfT(), age = ageOf(timeSns() || 'ig', pp ? (pp.full || pp.text || '') + ' ' + (pp.title || '') : timeText());
+  const rec = (w === 0 || w === 6 ? age.we : age.wd) || [];
+  const btn = (t, good) => { const at = slotAt(tDay, t), hm = `${at.getHours()}:${pad(at.getMinutes())}`;
+    return `<button type="button" data-ht="${t}"${timeBad(at) ? ' disabled' : ''}>${hm}${good ? '<small>よく見られる</small>' : ''}</button>`; };
+  // いつもの時間：その年代がよく見る時間に近い（45分以内）ものに「よく見られる」
+  $('#tHabit').innerHTML = mine.map(t => btn(t, nearAny(t, rec))).join('');
+  // いつもの時間がどれもずれている（または、もう過ぎている）ときだけ、おすすめを出す
+  const okMine = mine.filter(t => nearAny(t, rec) && !timeBad(slotAt(tDay, t)));
+  const recLeft = rec.filter(t => !timeBad(slotAt(tDay, t)) && !mine.includes(t));
+  const show = !okMine.length && recLeft.length > 0;
+  $('#tRec').hidden = !show;
+  if(show){
+    const who = age.age === 'みんな' ? '多くの人' : age.age === 'メンズ' ? '男性' : age.age + 'の人';
+    $('#tRecLb').textContent = `おすすめ（${who}がよく見る時間）`;
+    $('#tRecBtns').innerHTML = recLeft.slice(0, 4).map(t => btn(t, false)).join('');
+    $('#tRecWhy').textContent = age.age === 'みんな'
+      ? `いつもの時間は、SNS がよく見られる時間とずれています。`
+      : `この投稿は${who}向けです。いつもの時間は、${who}がよく見る時間とずれています。`;
+  }
 }
 (function(){
   const el = $('#tDays'); let x0 = 0, l0 = 0, v = 0, lastX = 0, lastT = 0, moved = false, raf = 0, down = false;
