@@ -667,6 +667,13 @@
   .cimg.empty{aspect-ratio:auto;height:120px;display:grid;place-items:center}
   .cimg.empty svg{width:40px;height:40px;filter:drop-shadow(0 2px 6px rgba(124,104,238,.25))}
   .cimg img,.cimg video{width:100%;height:100%;object-fit:cover;display:block}
+  .imgw{display:contents}
+  /* 読みこみ中（12/27）：写真が出るまで、その場所で光がゆっくり流れる（写真が出たら止める） */
+  .ph{background:linear-gradient(135deg,rgba(255,200,190,.35),rgba(196,181,253,.35),rgba(165,225,255,.35))}
+  .ph>img{position:absolute;inset:0}
+  .ph .ldg{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;color:#6b5fb3}
+  .shine{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);background-size:220% 100%;animation:shine 1.1s linear infinite}
+  .ph.ok>.shine,.ph.ok>.ldg{display:none}
   .cimg .x{position:absolute;right:8px;top:8px;width:32px;height:32px;border-radius:50%;border:1px solid var(--edge);cursor:pointer;
     background:rgba(244,237,239,.85);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:15px;line-height:1}
   /* 写真の補正（入れた瞬間に自動。押すと「補正なし」に戻せる） */
@@ -675,6 +682,11 @@
   .cimg .fix svg{width:18px;height:18px}
   .cimg .fix[aria-pressed=true]{color:#fff;border-color:rgba(255,255,255,.6);background:var(--fresh)}
   .cimg .fix:disabled{opacity:.7;cursor:default}
+  /* 文字を入れる（12/25 まなさん：インスタと同じ使い心地・写真に合う見せ方を自動で） */
+  .cimg .txtb{position:absolute;right:8px;bottom:8px;display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:4px 12px 4px 9px;border-radius:999px;cursor:pointer;
+    font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:1px solid var(--edge);background:rgba(244,237,239,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .cimg .txtb b{font-family:"Hiragino Sans",sans-serif;font-size:15px;font-weight:800;letter-spacing:-.02em}
+  .cimg .txtb[aria-pressed=true]{color:#fff;border-color:rgba(255,255,255,.6);background:var(--fresh)}
   /* 日と時間のチップ（カードのいちばん上） */
   .draft .hd .tchip{margin-left:auto}
   .tchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 10px;border-radius:16px;cursor:pointer;font:inherit;font-size:14.5px;font-weight:700;text-align:left;
@@ -1020,6 +1032,7 @@
 
 <script src="config.js"></script>
 <script src="reel-edit.js" defer></script>
+<script src="text-edit.js?v=1" defer></script>
 <script>
 const SNS = [
   // 形は各社の公式ロゴ（Simple Icons, CC0）。色も各社の色
@@ -1292,7 +1305,7 @@ function openReelEdit(key, src, opts){
         order: [...Array(p.clips).keys()], scores: p.frames.map((_, i) => i === p.frames.length - 1 ? 9 : 5 + (i % 3)), hook: p.frames.length - 1, pace: 'ふつう' }), 1800)));
   ReelEdit.open({ files: src, shop: accSt(key).shopName, opts, analyze }).then(r => {
     if(!r) return;
-    const old = cardMedia[key]; if(old && old.url !== r.url) URL.revokeObjectURL(old.url);
+    const old = cardMedia[key]; if(old && old.url !== r.url){ old.gone = true; freeMedia(old); }
     cardMedia[key] = { file: r.file, url: r.url, video: true, w: r.w, h: r.h, dur: r.dur, edited: r.same ? 0 : src.length, sound: r.sound, src, opts: r.opts };
     if(!captions[key]){ drafting.add(key); makeDraft(key).catch(() => {}).finally(() => { drafting.delete(key); render(); }); }
     render();
@@ -1305,8 +1318,8 @@ function addMore(key, files){
   for(const f of files){
     if(f.type.startsWith('video')){ skip++; continue; }
     if(list2.length >= maxImgs(key) - 1){ toast(`この SNS は写真${maxImgs(key)}枚までです`); break; }
-    const x = { file: f, url: URL.createObjectURL(f) }; list2.push(x);
-    if(store.get('autoFix') !== '0') autoFix(f).then(fx => { if(!(cardMore[key] || []).includes(x)) return; URL.revokeObjectURL(x.url); x.file = fx; x.url = URL.createObjectURL(fx); render(); }).catch(() => {});
+    const x = {}; list2.push(x);
+    startPhoto(x, f, () => { if((cardMore[key] || []).includes(x)) patchImg(key); });
   }
   if(skip) toast('2枚目からは写真だけ入れられます');
 }
@@ -1323,30 +1336,50 @@ fileIn.addEventListener('change', ()=>{
     return;
   }
   if(fs.length > 1 && !f.type.startsWith('video')){ dropMore(key); addMore(key, fs.slice(1)); }
-  if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url);
-  const m = cardMedia[key] = {file:f, url:URL.createObjectURL(f), video:f.type.startsWith('video')};
+  if(cardMedia[key]){ cardMedia[key].gone = true; freeMedia(cardMedia[key]); }
+  const isVid = f.type.startsWith('video');
+  const m = cardMedia[key] = isVid ? {file:f, url:URL.createObjectURL(f), video:true} : {video:false, fixState:'busy'};
   if(m.video && isReel(key)) m.src = [f];   // 1本のリールは、そのまま入れる（あとから「文字・音楽」で足せる）
-  // 縦横と長さを読んで、形に合うかを確かめる
+  // 縦横と長さを読んで、形に合うかを確かめる（写真は、見る用の小さい写真を作るときに分かる）
   if(m.video){ const v = document.createElement('video'); v.preload = 'metadata';
-    v.onloadedmetadata = () => { m.w = v.videoWidth; m.h = v.videoHeight; m.dur = v.duration; render(); }; v.src = m.url; }
-  else { const i = new Image(); i.onload = () => { m.w = i.naturalWidth; m.h = i.naturalHeight; render(); }; i.src = m.url; }
+    v.onloadedmetadata = () => { m.w = v.videoWidth; m.h = v.videoHeight; m.dur = v.duration; if(cardMedia[key] === m) patchImg(key); }; v.src = m.url; }
+  else startPhoto(m, f, () => { if(cardMedia[key] === m) patchImg(key); });
   // 写真を入れたら、その SNS 向けの文を作る（選ぶ手間はなし。出てきた文を直す）
   if(!captions[key]){
     drafting.add(key);
     makeDraft(key).catch(() => {}).finally(() => { drafting.delete(key); render(); });
   }
-  // 写真は入れた瞬間に、スマホの中で自然に補正する（前に「補正なし」にした人は、元のまま）
-  if(!m.video){
-    m.orig = f; m.fixState = 'busy';
-    autoFix(f).then(fixed => {
-      if(cardMedia[key] !== m) return;
-      m.fixed = fixed; m.fixState = 'done';
-      if(store.get('autoFix') !== '0'){ URL.revokeObjectURL(m.url); m.file = fixed; m.url = URL.createObjectURL(fixed); }
-      render();
-    }).catch(() => { m.fixState = 'none'; render(); });
-  }
+  // 写真は入れた瞬間に、スマホの中で自然に補正する（前に「補正なし」にした人は、元のまま・startPhoto）
   render();
+  showCard(key);
 });
+/** 入れたカードへ飛ぶ（見えていなければ。その場所で「読みこみ中」→ 写真・12/27 まなさん） */
+function showCard(key){
+  const el = list.querySelector(`[data-imgw="${key}"]`); if(!el) return;
+  const r = el.getBoundingClientRect(), card = el.closest('[data-card]');
+  const lane = card && card.parentNode, lr = lane && lane.getBoundingClientRect(), cr = card && card.getBoundingClientRect();
+  const off = r.top < 60 || r.top > innerHeight * 0.55 || (lr && cr && (cr.left < lr.left - 4 || cr.right > lr.right + 4));
+  if(off) (card || el).scrollIntoView({ block: 'start', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+/** そのカードの写真のところだけ書きかえる（全部を作りなおさない＝速い・入力中の欄はそのまま） */
+function patchImg(key){
+  const w = list.querySelector(`[data-imgw="${key}"]`); if(!w){ render(); return; }
+  const keep = keepMedia(w);
+  w.innerHTML = imgHtml(key);
+  reuseMedia(w, keep);
+  paintGo();
+}
+/** すでに出ている写真・動画は、同じものなら作りなおさずに使う（読みなおし・動画の頭出しをしない） */
+function keepMedia(root){ const k = {}; root.querySelectorAll('img[src],video[src]').forEach(el => { const s = el.getAttribute('src'); (k[s] = k[s] || []).push(el); }); return k; }
+function reuseMedia(root, keep){
+  root.querySelectorAll('img[src],video[src]').forEach(el => {
+    const o = (keep[el.getAttribute('src')] || []).shift(); if(!o || o.tagName !== el.tagName) return;
+    [...o.attributes].forEach(a => { if(!el.hasAttribute(a.name)) o.removeAttribute(a.name); });
+    [...el.attributes].forEach(a => { if(o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value); });
+    el.replaceWith(o);
+    if(o.tagName === 'IMG' && o.complete && o.naturalWidth && o.parentNode && o.parentNode.classList.contains('ph')) o.parentNode.classList.add('ok');
+  });
+}
 
 // SNS ごとの下書き（いまは型どおり。AI の下書きは、このあとつなぐ）
 /** 使わない言葉・使わないもの（初期設定の「使わない言葉」＋その人が使っていないもの）を外す */
@@ -1648,8 +1681,55 @@ function fixHtml(key){
   const m = cardMedia[key];
   if(!m || m.video || m.fixState==='none') return '';
   if(m.fixState==='busy') return `<button type="button" class="fix" disabled>${SPARK}補正しています</button>`;
-  const on = m.file === m.fixed;
+  const on = (m.tBase || m.file) === m.fixed;
   return `<button type="button" class="fix" data-fix="${key}" aria-pressed="${on}" aria-label="${on ? '補正をやめて元の写真にする' : '自動で補正する'}">${SPARK}${on ? '補正あり' : '補正なし'}</button>`;
+}
+/** 文字を入れる（写真・動画の右下）。写真は補正が終わってから・動画はコマごとに書けるスマホだけ */
+function txtHtml(key){
+  const m = cardMedia[key];
+  if(!m || !window.TextEdit || m.fixState === 'busy') return '';
+  if(m.video && (!TextEdit.videoOK() || !m.w)) return '';
+  const on = !!(m.text && m.text.length);
+  return `<button type="button" class="txtb" data-txt="${key}" aria-pressed="${on}" aria-label="${on ? '文字を直す' : '文字を入れる'}"><b>Aa</b>${on ? '文字を直す' : '文字'}</button>`;
+}
+/* 今までのインスタから文字の見せ方を学ぶ（アカウントごと・7日に1回・うしろで） */
+const learnRun = {};
+function textLearned(key){ const st = styleOf(key); return (st && st.textStyle) || null; }
+function textLearnP(key){
+  const acc = baseKey(key), who = acc.split(':')[1];
+  if(snsOf(key) !== 'ig') return null;
+  const ts = textLearned(key);
+  if(ts && ts.at && Date.now() - new Date(ts.at).getTime() < 7 * 86400000) return null;
+  if(learnRun[acc]) return learnRun[acc].p;
+  const subs = []; const onMsg = t => subs.forEach(f => f(t));
+  const p = LIVE ? TextEdit.learn({ list: () => api('textLearnList', { who }), get: id => api('mediaGet', { who, id }).catch(() => null),
+      send: items => api('textLearn', { who, items }), onMsg })
+    : new Promise(r => { let i = 0; const tk = setInterval(() => { i++; onMsg(`今までのインスタを見ています（${Math.min(i, 8)}/8）`); if(i >= 8){ clearInterval(tk);
+        r({ at: new Date().toISOString(), font: 'serif', color: '#FFFFFF', bg: 'soft', bgColor: '', size: 'm', pos: 'bottom', align: 'center', anim: 'fade', mood: '上品' }); } }, 350); });
+  learnRun[acc] = { p: p.then(t => { if(t){ const c = ME && ME.connected && ME.connected[acc]; if(c){ c.style = { ...(c.style || {}), textStyle: t }; } else if(!LIVE) demoTextStyle = t; } return t; })
+    .catch(() => { delete learnRun[acc]; return null; }), subs };
+  return learnRun[acc].p;
+}
+let demoTextStyle = null;
+function openText(key){
+  const m = cardMedia[key]; if(!m || !window.TextEdit) return;
+  const base = m.tBase || m.file, acc = baseKey(key);
+  const p = textLearnP(key), run = learnRun[acc];
+  TextEdit.open({
+    media: { kind: m.video ? 'video' : 'image', file: base, w: m.w, h: m.h, dur: m.dur },
+    layers: m.text || [], learned: textLearned(key) || (!LIVE ? demoTextStyle : null), learnP: p,
+    onLearnMsg: run ? (f => run.subs.push(f)) : null,
+    // AI で仕上げ（顔をぼかした静止画1枚＋文字）。見本では、まねの答え
+    look: LIVE ? (q => api('textLook', q)) : (q => new Promise(r => setTimeout(() => r({ ok: true, font: q.learned ? q.learned.font : 'serif', color: '#FFFFFF', bg: 'soft', size: 'm', pos: 'bottom', align: 'center', anim: 'fade',
+      why: '落ちついた色の写真なので、明朝で上品に。髪にかからない下に置きます' }), 1500))),
+  }).then(r => {
+    if(!r || cardMedia[key] !== m) return;
+    if(!r.layers.length){ if(m.tBase){ dropUrl(m); m.file = m.tBase; m.url = viewOfFile(m, m.file); delete m.tBase; } delete m.text; render(); return; }
+    if(!m.tBase) m.tBase = base;
+    dropUrl(m); m.file = r.file; m.url = URL.createObjectURL(r.file); m.text = r.layers;
+    if(m.video){ m.sound = m.sound; }
+    render();
+  });
 }
 /** リールの動画に「文字・音楽」（もう編集した動画にも、見出し・店名・音楽を足せる・12/24 まなさん） */
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
@@ -1663,14 +1743,14 @@ function imgHtml(key){
   const r = mediaRule(key), vert = r.vertical && r.kind==='video';
   if(!m) return `<button type="button" class="cimg empty${vert?' tall':''}${r.optional?' small':''}" data-pick="${key}" aria-label="${r.kind==='video'?'動画':'写真'}を入れる">${PLUS}${r.kind==='video'?'<span class="kind">動画</span>':''}</button>`;
   const mp = mediaProblem(key);
-  return `<div class="cimg${m.video && m.h > m.w ? ' tall' : ''}">${m.video ? `<video src="${m.url}" muted playsinline loop autoplay${m.sound ? ' data-snd aria-label="タップで音を出す"' : ''}></video>` : `<img src="${m.url}" alt="" data-pick="${key}">`}
-    <button type="button" class="x" data-unpick="${key}" aria-label="外す">×</button>${fixHtml(key)}${reditHtml(key)}</div>${mp ? `<p class="mwarn">${mp}</p>` : ''}${moreHtml(key)}`;
+  return `<div class="cimg${m.video && m.h > m.w ? ' tall' : ''}${m.video ? '' : ' ph'}">${m.video ? '' : '<i class="shine"></i><small class="ldg">読みこみ中</small>'}${m.video ? `<video src="${m.url}" muted playsinline loop autoplay${m.sound ? ' data-snd aria-label="タップで音を出す"' : ''}></video>` : `<img src="${m.url}" alt="" data-pick="${key}">`}
+    <button type="button" class="x" data-unpick="${key}" aria-label="外す">×</button>${fixHtml(key)}${reditHtml(key)}${txtHtml(key)}</div>${mp ? `<p class="mwarn">${mp}</p>` : ''}${moreHtml(key)}`;
 }
 /** 2枚目からの写真（SNS ごとの枚数まで・12/16 まなさん） */
 function moreHtml(key){
   const max = maxImgs(key), ms = cardMore[key] || [], n = 1 + ms.length;
   if(!cardMedia[key] || cardMedia[key].video || (max < 2 && !ms.length)) return '';
-  return `<div class="more">${ms.map((x, i) => `<div class="mt${i >= max - 1 ? ' over' : ''}"><img src="${x.url}" alt=""><button type="button" class="x" data-unmore="${key}|${i}" aria-label="外す">×</button></div>`).join('')}
+  return `<div class="more">${ms.map((x, i) => `<div class="mt ph${i >= max - 1 ? ' over' : ''}"><i class="shine"></i><img src="${x.url}" alt=""><button type="button" class="x" data-unmore="${key}|${i}" aria-label="外す">×</button></div>`).join('')}
     ${n < max ? `<button type="button" class="add" data-more="${key}" aria-label="写真を足す">${PLUS.replace('#fff','currentColor')}</button>` : ''}<span class="n${n > max ? ' over' : ''}">${n} / ${max}枚</span></div>`;
 }
 
@@ -1704,8 +1784,10 @@ function render(){
     ? `<small>同じ時間で投稿</small><b>${syncAt ? atLabel(syncAt) : 'おまかせ'}</b>`
     : `<b>同じ時間で投稿</b><small>タップで日にちと時間を決める</small>`}</span>`;
   $('#syncOff').hidden = !sync;
+  const keep = keepMedia(list);
   list.innerHTML = lanes.map(t => { const ks = laneKeys(t.key);
     return `<div class="lane${ks.length > 1 ? ' many' : ''}" data-lane="${t.key}">${ks.map(key => cardHtml(key, t.s, ks)).join('')}</div>`; }).join('');
+  reuseMedia(list, keep);
   list.querySelectorAll('[data-lane]').forEach(l => { if(lanesAt[l.dataset.lane]) l.scrollLeft = lanesAt[l.dataset.lane]; });
   afterRender(chosen);
 }
@@ -1726,7 +1808,7 @@ function cardHtml(key, s, ks){
       <div class="hd"><span class="mini" title="${s.name}">${s.svg}</span>${LIVE && accOf(key) ? `<small>@${esc(accOf(key).username)}</small>` : LIVE ? `<small>未接続</small>` : ''}
         ${chipHtml(`data-time="${key}"${sync?' disabled':''}`, atOf(key))}</div>
       ${s.id==='ig' ? `<div class="fmt" role="group" aria-label="投稿の形">${IG_FMT.map(f=>`<button type="button" data-fmt="${key}|${f}" aria-pressed="${fmtOf(key)===f}">${f}</button>`).join('')}</div>` : ''}
-      ${imgHtml(key)}
+      <div class="imgw" data-imgw="${key}">${imgHtml(key)}</div>
       ${mediaRule(key).optional && !cardMedia[key] && !textOnly.has(key) ? `<button type="button" class="nophoto" data-nophoto="${key}">写真なしで書く</button>` : ''}
       ${s.id==='ig' && fmtOf(key)==='ストーリーズ' ? `<p class="hint2">文字は写真の中に入れます。リンクはリンクスタンプで付けます</p>` : ''}
       ${drafting.has(key) ? `<div class="drafting" aria-live="polite"><small>文を作っています</small><div class="line"></div><div class="line"></div><div class="line"></div></div>`
@@ -1785,18 +1867,23 @@ list.addEventListener('click', e=>{
   if(re){ const k = re.dataset.redit, m = cardMedia[k]; if(m && m.src){ ReelEdit.warm(); openReelEdit(k, m.src, m.opts); } return; }
   const sv = e.target.closest('video[data-snd]'); if(sv){ sv.muted = !sv.muted; return; }
   const fx = e.target.closest('[data-fix]');
-  if(fx){ const m = cardMedia[fx.dataset.fix]; if(m && m.fixed){ URL.revokeObjectURL(m.url); m.file = m.file === m.fixed ? m.orig : m.fixed; m.url = URL.createObjectURL(m.file); store.set('autoFix', m.file === m.fixed ? '1' : '0'); render(); } return; }
+  if(fx){ const m = cardMedia[fx.dataset.fix]; if(m && m.fixed){
+    const base = (m.tBase || m.file) === m.fixed ? m.orig : m.fixed; store.set('autoFix', base === m.fixed ? '1' : '0');
+    if(m.text && m.text.length){ m.tBase = base; TextEdit.bakeImage(base, m.text).then(f => { dropUrl(m); m.file = f; m.url = URL.createObjectURL(f); patchImg(fx.dataset.fix); }); }
+    else { dropUrl(m); m.file = base; m.url = viewOfFile(m, base); patchImg(fx.dataset.fix); }
+  } return; }
+  const tx = e.target.closest('[data-txt]'); if(tx){ openText(tx.dataset.txt); return; }
   const p = e.target.closest('[data-pick]'); if(p){ pickPhoto(p.dataset.pick); return; }
   const mo = e.target.closest('[data-more]'); if(mo){ pickPhoto(mo.dataset.more, true); return; }
   const um = e.target.closest('[data-unmore]');
-  if(um){ const [k, i] = um.dataset.unmore.split('|'); const x = cardMore[k].splice(+i, 1)[0]; if(x) URL.revokeObjectURL(x.url); render(); return; }
+  if(um){ const [k, i] = um.dataset.unmore.split('|'); const x = cardMore[k].splice(+i, 1)[0]; if(x){ x.gone = true; freeMedia(x); } render(); return; }
   const pk = e.target.closest('[data-pk]');
   if(pk){ const [k, f, v] = pk.dataset.pk.split('|'); vals(k)[f] = v;
     if(f === 'author' && v) store.set('sbAuthor', v);
     pk.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === pk));
     paintGo(); return; }
   const u = e.target.closest('[data-unpick]');
-  if(u){ const k = u.dataset.unpick; URL.revokeObjectURL(cardMedia[k].url); delete cardMedia[k]; dropMore(k); render(); return; }
+  if(u){ const k = u.dataset.unpick; if(cardMedia[k]){ cardMedia[k].gone = true; freeMedia(cardMedia[k]); } delete cardMedia[k]; dropMore(k); render(); return; }
   const t = e.target.closest('[data-time]'); if(t && !t.disabled) openTime(t.dataset.time);
   const f = e.target.closest('[data-fmt]');
   if(f){ const [k, v] = f.dataset.fmt.split('|'); fmt[k] = v; store.set('igFmt', JSON.stringify(fmt));
@@ -2031,6 +2118,7 @@ function onField(e){
 }
 list.addEventListener('input', onField);
 list.addEventListener('change', onField);
+list.addEventListener('load', e => { const i = e.target; if(i.tagName === 'IMG' && i.parentNode && i.parentNode.classList.contains('ph')) i.parentNode.classList.add('ok'); }, true);
 
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),3000)}
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2044,6 +2132,13 @@ async function autoFix(file){
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(bmp, 0, 0, W, H);
+  fixCore(g, W, H);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  if(!blob) throw new Error('補正できませんでした');
+  return new File([blob], (file.name || 'photo').replace(/\.\w+$/, '') + '_fix.jpg', { type: 'image/jpeg' });
+}
+/** 補正の中身（画面でも、うしろの Worker でも同じものを使う） */
+function fixCore(g, W, H){
   const img = g.getImageData(0, 0, W, H), d = img.data, n = W * H;
   // 1) ようすを調べる（間引いて）
   const hist = new Uint32Array(256); let sr = 0, sg = 0, sb = 0, cnt = 0;
@@ -2091,9 +2186,102 @@ async function autoFix(file){
     }
   }
   g.putImageData(img, 0, 0);
-  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
-  if(!blob) throw new Error('補正できませんでした');
-  return new File([blob], (file.name || 'photo').replace(/\.\w+$/, '') + '_fix.jpg', { type: 'image/jpeg' });
+}
+
+// ---------- 写真をすばやく読む（12/27 まなさん：とにかくロードを早く） ----------
+// 1) まず「見る用の小さい写真」（短い辺1080）をすぐ作って出す（元の大きい写真をそのまま画面に出すと、読むたびに重い）
+// 2) 補正は Worker（うしろ）でする。画面は止まらない。Worker が使えないスマホは今までどおり画面の中で
+// 送るのは元の大きさのまま（m.file）。見る用は m.url だけ
+const VIEW_PX = 1080;
+const WK_SRC = `const fixCore = ${fixCore.toString()};
+const VIEW_PX = ${VIEW_PX};
+onmessage = async e => {
+  const { id, file, fix } = e.data;
+  try{
+    // 見る用の小さい写真（画面に出すのは、すぐ元の写真。これは軽くするための入れかえ用）
+    const big = await createImageBitmap(file);
+    const w = big.width, h = big.height, vs = Math.min(1, VIEW_PX / Math.min(w, h));
+    const vc = new OffscreenCanvas(Math.max(1, Math.round(w * vs)), Math.max(1, Math.round(h * vs)));
+    vc.getContext('2d').drawImage(big, 0, 0, vc.width, vc.height);
+    postMessage({ id, type: 'view', blob: await vc.convertToBlob({ type: 'image/jpeg', quality: 0.85 }), w, h });
+    if(!fix){ postMessage({ id, type: 'end' }); return; }
+    const k = Math.min(1, 2160 / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
+    const c = new OffscreenCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(big, 0, 0, W, H); big.close && big.close();
+    fixCore(g, W, H);
+    const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+    const v2 = new OffscreenCanvas(vc.width, vc.height); v2.getContext('2d').drawImage(c, 0, 0, v2.width, v2.height);
+    postMessage({ id, type: 'fix', blob, view: await v2.convertToBlob({ type: 'image/jpeg', quality: 0.85 }) });
+  }catch(err){ postMessage({ id, type: 'err', msg: String(err && err.message || err) }); }
+};`;
+let photoWk = null, wkSeq = 0; const wkJobs = {};
+function photoWorker(){
+  if(photoWk !== null) return photoWk;
+  try{
+    if(typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.convertToBlob || !window.Worker) throw 0;
+    photoWk = new Worker(URL.createObjectURL(new Blob([WK_SRC], { type: 'text/javascript' })));
+    photoWk.onmessage = e => { const j = wkJobs[e.data.id]; if(j) j(e.data); };
+    photoWk.onerror = () => { const js = Object.values(wkJobs); photoWk.terminate(); photoWk = false; js.forEach(j => j({ type: 'err' })); };
+  }catch(_){ photoWk = false; }
+  return photoWk;
+}
+/** 見る用の小さい写真（画面の中で・Worker がないとき） */
+async function viewMain(file){
+  const bmp = await createImageBitmap(file);
+  const w = bmp.width, h = bmp.height, s = Math.min(1, VIEW_PX / Math.min(w, h));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return { blob: await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)), w, h };
+}
+/** 写真を読む：o.view(見る用の url, 幅, 高さ) → o.fix(補正した File, 見る用の url)／o.nofix()。読めない写真は元のまま出す */
+function loadPhoto(file, fix, o){
+  const fixName = (file.name || 'photo').replace(/\.\w+$/, '') + '_fix.jpg';
+  const main = async () => {
+    let v = null; try{ v = await viewMain(file); }catch(_){}
+    if(v && v.blob) o.view(URL.createObjectURL(v.blob), v.w, v.h);
+    else { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => o.view(u, i.naturalWidth, i.naturalHeight); i.onerror = () => o.view(u, 0, 0); i.src = u; }
+    if(!fix){ o.nofix && o.nofix(); return; }
+    await new Promise(r => setTimeout(r, 30));   // 先に写真を画面に出してから
+    try{ const f = await autoFix(file); let vu = '';
+      try{ const v2 = await viewMain(f); vu = URL.createObjectURL(v2.blob); }catch(_){ vu = URL.createObjectURL(f); }
+      o.fix(f, vu); }
+    catch(_){ o.nofix && o.nofix(); }
+  };
+  const w = photoWorker();
+  if(!w){ main(); return; }
+  const id = ++wkSeq; let shown = false;
+  wkJobs[id] = d => {
+    if(d.type === 'view'){ shown = true; o.view(URL.createObjectURL(d.blob), d.w, d.h); }
+    else if(d.type === 'size'){ o.size && o.size(d.w, d.h); }
+    else if(d.type === 'fix'){ delete wkJobs[id]; o.fix(new File([d.blob], fixName, { type: 'image/jpeg' }), URL.createObjectURL(d.view)); }
+    else if(d.type === 'end'){ delete wkJobs[id]; o.nofix && o.nofix(); }
+    else { delete wkJobs[id]; if(!shown) main(); else o.nofix && o.nofix(); }
+  };
+  w.postMessage({ id, file, fix });
+}
+/** 見る用の url の出し入れ（見る用は補正あり／なしの2つを持っておき、切りかえで作りなおさない） */
+const viewOfFile = (m, f) => f === m.fixed && m.fixedView ? m.fixedView : f === m.orig && m.origView ? m.origView : URL.createObjectURL(f);
+function dropUrl(m){ if(m && m.url && m.url !== m.origView && m.url !== m.fixedView) URL.revokeObjectURL(m.url); }
+function freeMedia(m){ if(!m) return; dropUrl(m); [m.origView, m.fixedView].forEach(u => u && URL.revokeObjectURL(u)); }
+/** 写真を1枚読む（1枚目でも2枚目からでも）：元の写真をすぐ出す（その場所で光る「読みこみ中」の上に）
+ *  → うしろで作った小さい写真・補正した写真に、見た目を変えずに入れかえる（12/27 まなさん） */
+function startPhoto(x, f, onChange){
+  const tmp = URL.createObjectURL(f);
+  x.file = f; x.orig = f; x.url = tmp; x.origView = tmp;
+  const fix = store.get('autoFix') !== '0' || 'fixState' in x;   // 1枚目は、補正なしの人にも「補正あり」を選べるように作っておく
+  if('fixState' in x) x.fixState = 'busy';
+  const swap = (from, to) => { list.querySelectorAll('img[src]').forEach(i => { if(i.getAttribute('src') === from) i.src = to; }); };
+  const ready = u => { const i = new Image(); i.src = u; return (i.decode ? i.decode() : Promise.resolve()).catch(() => {}); };
+  loadPhoto(f, fix, {
+    view: (u, w, h) => { x.w = x.w || w; x.h = x.h || h;
+      ready(u).then(() => { if(x.gone){ URL.revokeObjectURL(u); return; }
+        x.origView = u; if(x.url === tmp){ swap(tmp, u); x.url = u; } setTimeout(() => URL.revokeObjectURL(tmp), 3000); }); },
+    size: (w, h) => { x.w = w; x.h = h; },
+    fix: (ff, vu) => ready(vu).then(() => { if(x.gone){ URL.revokeObjectURL(vu); return; }
+      x.fixed = ff; x.fixedView = vu; if('fixState' in x) x.fixState = 'done';
+      if(store.get('autoFix') !== '0' && x.file === f){ swap(x.url, vu); x.file = ff; x.url = vu; } onChange(); }),
+    nofix: () => { if(x.gone) return; if('fixState' in x){ x.fixState = 'none'; onChange(); } },
+  });
 }
 
 async function toInstagramJpeg(file){
@@ -2124,7 +2312,7 @@ async function sendVideo(file, onProgress){
   }
 }
 
-function dropMore(key){ (cardMore[key] || []).forEach(x => URL.revokeObjectURL(x.url)); delete cardMore[key]; }
+function dropMore(key){ (cardMore[key] || []).forEach(x => { x.gone = true; freeMedia(x); }); delete cardMore[key]; }
 /** サロンボードは欄ごと（投稿者・カテゴリ・タイトル・本文・クーポン）に渡す。Muse がそのまま入れる */
 const sbCaption = key => { const v = vals(key); return JSON.stringify({ author: v.author||'', cat: v.cat||'', title: v.title||'', body: v.body||'', coupon: v.coupon||'' }); };
 /** 写真を送る形にして images に足し、何番目かを返す（サロンボードは2枚目からも） */
@@ -2159,7 +2347,7 @@ async function saveCard(key, btn){
   const t = allCards().find(x => x.key === key); if(!t || whyNot(t)) return;
   const at = atOf(key);
   const prev = savedCard[key], same = prev && prev.media === mediaSig(key);   // 書き換え：写真がそのままなら送りなおさない
-  const clear = () => { if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url); delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); };
+  const clear = () => { if(cardMedia[key]){ cardMedia[key].gone = true; freeMedia(cardMedia[key]); } delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; textOnly.delete(key); };
   if(!LIVE){
     const v = vals(key), m = cardMedia[key], label = at ? atLabel(at) : '明日 10:00';
     const pid = prev ? prev.postId : 'D' + Date.now() + Math.random().toString(36).slice(2, 5);
@@ -2496,7 +2684,7 @@ csheet.addEventListener('click', e => { if(e.target.closest('[data-cclose]')) cl
 /** 取り消した予約を作ったカード（入力欄）を、空にもどす（12/16 まなさん） */
 function resetCardOf(postId){
   const key = Object.keys(savedCard).find(k => savedCard[k].postId === postId); if(!key) return;
-  if(cardMedia[key]) URL.revokeObjectURL(cardMedia[key].url);
+  if(cardMedia[key]){ cardMedia[key].gone = true; freeMedia(cardMedia[key]); }
   delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; delete aiHint[key]; textOnly.delete(key); delete savedCard[key];
   keepPlace(key, render);
 }
