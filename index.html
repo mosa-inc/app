@@ -1298,7 +1298,7 @@ function pickPhoto(key, more){
   pickFor = key; pickMore = !!more;
   const k = mediaRule(key).kind;
   fileIn.accept = more ? 'image/*' : LIVE && snsOf(key)==='ig' && fmtOf(key)==='フィード' ? 'image/jpeg,image/png,image/heic,image/webp'
-    : k==='image' ? 'image/*' : k==='video' ? 'video/*' : 'image/*,video/*';
+    : k==='image' ? 'image/*' : 'image/*,video/*';   // 動画だけのカードも image/* を入れる：iPhone は video/* だけだと選んだあと動画を作りかえて待たせる（元のまま渡す形にする・12/27）
   fileIn.multiple = maxImgs(key) > 1 && k !== 'video' || canEdit(key);   // 写真は何枚かまとめて選べる。リールは動画を何本も（スマホの中で1本に編集）
   if(canEdit(key)) ReelEdit.warm();   // 音楽を入れるときのため（iPhone はタップの中でないと音が出せない）
   fileIn.click();
@@ -1333,7 +1333,9 @@ function addMore(key, files){
   if(skip) toast('2枚目からは写真だけ入れられます');
 }
 fileIn.addEventListener('change', ()=>{
-  const fs = [...fileIn.files].filter(x => /^(image|video)\//.test(x.type)); fileIn.value = '';
+  let fs = [...fileIn.files].filter(x => /^(image|video)\//.test(x.type)); fileIn.value = '';
+  if(!pickMore && pickFor && mediaRule(pickFor).kind === 'video' && fs.some(x => !x.type.startsWith('video'))){   // 動画だけのカードに写真が来たら外す
+    fs = fs.filter(x => x.type.startsWith('video')); if(!fs.length){ toast('ここは動画を選んでください'); return; } }
   const f = fs[0];
   if(!f || !pickFor) return;
   const key = pickFor;
