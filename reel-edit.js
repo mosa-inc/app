@@ -24,6 +24,16 @@ const supported = () => !!(window.MediaRecorder && HTMLCanvasElement.prototype.c
  * 再生しながら録るのではなく、動画をコマごとに読み（WebCodecs）、描いて、そのまま mp4 に書く。20秒の動画が数秒でできる。
  * 使えないブラウザでは、今までどおり再生しながら録る。 */
 let mbP = null;
+/* 書き出しは、スマホの中の動画用の回路（ハードウェア）を先に使う（12/27 まなさん：待ち時間を短く）。使えなければ今までどおり */
+let encP = null;
+function encHint() {
+  if (window.__encHint) return Promise.resolve(window.__encHint);   // 測るとき用
+  if (!encP) encP = (async () => {
+    try { const r = await VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: W * KO, height: H * KO, bitrate: 8e6, framerate: 30, hardwareAcceleration: 'prefer-hardware' }); if (r && r.supported) return { hardwareAcceleration: 'prefer-hardware' }; } catch (e) {}
+    return {};
+  })();
+  return encP;
+}
 function loadMB() {
   if (window.MB) return Promise.resolve(window.MB);
   if (!mbP) mbP = new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = 'mb.js?v=1'; sc.onload = () => window.MB ? ok(window.MB) : ng(new Error('mb')); sc.onerror = () => { mbP = null; ng(new Error('mb')); }; document.head.appendChild(sc); });
@@ -546,6 +556,23 @@ function makePlan(clips0, o, song, ai) {
   return { segs, total, beat, tm: { tIn, tOut, endAt, pop: !!beat } };
 }
 
+/* 先に見ておく（12/27 まなさん：「編集」を押してから待たない）。カードに動画を入れた時点で、静止画づくり→AI をうしろで。
+ * 開いたときに同じ動画なら、その答えをそのまま使う。読んだ動画は静止画を作ったら手放す */
+const pre = new Map();
+const preKey = files => [...files].slice(0, 5).map(f => f.name + ':' + f.size + ':' + f.lastModified).join('|');
+function prep(files, analyze) {
+  const k = preKey(files); if (!analyze || pre.has(k)) return;
+  if (pre.size > 3) pre.delete(pre.keys().next().value);
+  const p = (async () => {
+    await loadFace();
+    const cs = await Promise.all([...files].slice(0, 5).map(videoClip));
+    let fr; try { fr = await stills(cs); } finally { cs.forEach(c => { try { c.stop && c.stop(); URL.revokeObjectURL(c.el.src); } catch (e) {} }); }
+    const r = await analyze({ frames: fr.map(f => ({ clip: f.clip, t: f.t, b64: f.b64 })), clips: cs.length });
+    if (!r || !r.order) return null;
+    r.frames = fr.map(f => ({ clip: f.clip, t: f.t })); return r;
+  })().catch(() => null);
+  pre.set(k, p);
+}
 function open({ files, shop, mode, opts, analyze, start }) {
   return new Promise(done => {
     const host = document.createElement('div'); document.body.appendChild(host);
@@ -563,11 +590,16 @@ function open({ files, shop, mode, opts, analyze, start }) {
     function startAI() {
       if (!analyze || !clips.length) return;
       aiMsg('<b>AI</b>動画を見ています…', true);
+      const early = pre.get(preKey(files));
       aiP = (async () => {
-        const fr = await stills(clips); if (closed) return null;
-        const r = await analyze({ frames: fr.map(f => ({ clip: f.clip, t: f.t, b64: f.b64 })), clips: clips.length });
+        let r = early ? await early : null;
+        if (!r) {
+          const fr = await stills(clips); if (closed) return null;
+          r = await analyze({ frames: fr.map(f => ({ clip: f.clip, t: f.t, b64: f.b64 })), clips: clips.length });
+          if (r && r.order) r.frames = fr.map(f => ({ clip: f.clip, t: f.t }));
+        }
         if (closed || !r || !r.order) return null;
-        r.frames = fr.map(f => ({ clip: f.clip, t: f.t })); ai = r;
+        ai = r;
         aiMsg(`<b>AI</b>${esc(r.kind ? r.kind + 'の動画。' : '')}${esc(r.reason || '')}`);
         if (r.title && !titleTouched && !o.title) { o.title = r.title; $('ttl').value = r.title; drawOpts(); if (!busy) drawPreview(); }
         return r;
@@ -817,6 +849,7 @@ function open({ files, shop, mode, opts, analyze, start }) {
         if (songOn) { $('msg').textContent = '音楽を用意しています…'; song = o.music === 'own' ? own : await makeSong(o.music, auto ? 21 : 61); }
         else song = null;
         if (o.music === 'orig') { $('msg').textContent = '元の音を読みこんでいます…'; await Promise.all(clips.map(audioOf)); }
+        if (aiP && !ai && o.mode === 'auto') await Promise.race([aiP, sleep(30)]);   // 先に見てもらっていれば、すぐ答えがある
         if (aiP && !ai && o.mode === 'auto') { $('msg').textContent = 'AI が動画を見ています…'; await Promise.race([aiP, sleep(4000)]); }   // 待つのは4秒まで
         const P = makePlan(clips, o, song, ai), segs = P.segs, total = P.total, beat = P.beat;
         if (!segs.length) throw new Error('short');
@@ -845,7 +878,7 @@ function open({ files, shop, mode, opts, analyze, start }) {
         if (FAST) {
           fTarget = new M.BufferTarget();
           fOut = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: fTarget });
-          fV = new M.CanvasSource(out, { codec: 'avc', bitrate: 8e6, keyFrameInterval: 2 }); fOut.addVideoTrack(fV, { frameRate: 30 });
+          fV = new M.CanvasSource(out, Object.assign({ codec: 'avc', bitrate: 8e6, keyFrameInterval: 2 }, await encHint())); fOut.addVideoTrack(fV, { frameRate: 30 });
           if (mixed) { fA = new M.AudioBufferSource({ codec: 'aac', bitrate: 128000 }); fOut.addAudioTrack(fA); }
           await fOut.start();
           if (fA) { await fA.add(mixed); fA.close(); }
@@ -1035,5 +1068,5 @@ function open({ files, shop, mode, opts, analyze, start }) {
     })();
   });
 }
-return { open, supported, warm, stills, loadFace };   // stills・loadFace はテスト用にも出す
+return { open, prep, supported, warm, stills, loadFace };   // stills・loadFace はテスト用にも出す
 })();
