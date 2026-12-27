@@ -637,6 +637,10 @@
   .cyes.saving::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);background-size:220% 100%;animation:shine 1.1s linear infinite}
   .cyes .dots::after,.cbtns .dots::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:dots 1.2s steps(4) infinite}
   /* 一覧の「取り消す」は大きめに押せるように、押すとすぐ沈む */
+  .rev{display:grid;gap:6px;margin:8px 0 2px;padding:12px 14px;border-radius:18px;background:rgba(255,190,120,.16);border:1.5px solid rgba(240,160,80,.45);font-size:13.5px;color:#7A4A14}
+  .rev b{font-size:14px}
+  .rev button{justify-self:start;min-height:40px;padding:0 18px;border-radius:999px;border:0;background:#E8923A;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .rev.ok{display:block;background:none;border:0;padding:2px 2px 0;margin:6px 0 0;font-size:12.5px;color:#8C8189}
   .thsheet .cq{margin-top:2px}
   .thchips{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 -20px;padding:2px 20px 6px;
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 28px),transparent)}
@@ -1367,6 +1371,7 @@ fileIn.addEventListener('change', ()=>{
   if(many && vids.length > 5) toast('動画は5本までつなげます');
   if(fs.length > 1 && !f.type.startsWith('video')){ dropMore(key); addMore(key, fs.slice(1)); }
   if(cardMedia[key]){ cardMedia[key].gone = true; freeMedia(cardMedia[key]); }
+  delete aiReview[key];   // 写真を入れかえたら、前の写真の確認は消す
   const isVid = many || f.type.startsWith('video'), f1 = many ? vids[0] : f;
   const m = cardMedia[key] = isVid ? {file:f1, url:URL.createObjectURL(f1), video:true} : {video:false, fixState:'busy'};
   if(m.video && canEdit(key)) m.src = many ? vids.slice(0, 5) : [f];   // 1本の動画は、そのまま入れる（あとから「編集」で切る・文字・音楽）
@@ -1524,8 +1529,15 @@ function templateDraft(key, hint){
 }
 // AI を頼んでいるカード（12/17 まなさん：待っているあいだも、そのカードを直せる・保存できる・ほかのカードへ進める）
 const aiBusy = new Map();
+// AI が「投稿の前に人が確かめて」と言った写真（12/28 新しい設計の 11：子ども・個人情報・判別しにくい）。「確認しました」を押すまで保存できない
+const aiReview = {};
+function revHtml(key){ const rv = aiReview[key]; if(!rv || !rv.list.length) return '';
+  return rv.ok ? `<p class="rev ok" data-rev="${key}">確認しました</p>`
+    : `<div class="rev" data-rev="${key}"><b>投稿の前に確認してください</b>${rv.list.map(x => `<span>${esc(x)}</span>`).join('')}<button type="button" data-revok="${key}">確認しました</button></div>`; }
+list.addEventListener('click', e => { const b = e.target.closest('[data-revok]'); if(!b) return; const k = b.dataset.revok;
+  if(aiReview[k]) aiReview[k].ok = true; const w = list.querySelector(`[data-rev="${k}"]`); if(w) w.outerHTML = revHtml(k); paintGo(); });
 let demoAiMs = 700;
-const AI_WAIT = 15000;   // これより長くかかるときは、あきらめて今の文のまま
+const AI_WAIT = 15000, AI_WAIT_AUTO = 28000;   // これより長くかかるときは、あきらめて今の文のまま（写真を入れたときは待つあいだも入力できるので長め・12/28）
 const capSnap = key => { const c = captions[key] || {}; return normT(c.title) + '|' + normT(c.body); };
 /* AI に写真を見てもらう（12/28 まなさん：偏見なしに、どういう写真かをちゃんと見て、その写真に合う文を作る）
  * 送るのは、スマホの中で顔をモザイクにした小さい写真（写真は3枚まで・動画は3コマ）。顔を見つける道具が読めないときは送らない（文字だけで作る）。 */
@@ -1588,8 +1600,9 @@ async function aiDraft(key, hint, noAsk, seen, auto){
     else {
       const out = await Promise.race([
         (seen ? Promise.resolve({ images: [] }) : aiPics(key).catch(() => ({ images: [] }))).then(p => api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint, images: p.images, video: !!p.video, noAsk: !!noAsk, seen: seen || null })),
-        new Promise((_, no) => setTimeout(() => no(new Error('ai_slow')), AI_WAIT)) ]);
+        new Promise((_, no) => setTimeout(() => no(new Error('ai_slow')), auto ? AI_WAIT_AUTO : AI_WAIT)) ]);
       fields = out.fields || {}; see = out.see || null;
+      aiReview[key] = out.review && out.review.length ? { list: out.review.slice(0, 3), ok: false } : undefined;
       if(out.tags && out.tags.length) aiTags[key] = out.tags;   // ＃の板の「よく探されている＃」に使う
     }
   }catch(err){
@@ -1779,6 +1792,7 @@ function mediaProblem(key){
 /** 予約できない理由（いちばん先に直すもの1つ） */
 function whyNot(t){
   const name = t.s.id==='ig' && fmtOf(t.key)!=='フィード' ? `Instagram ${fmtOf(t.key)}` : t.s.name;
+  const rv = aiReview[t.key]; if(rv && !rv.ok) return `${name}：AI からの確認を見て「確認しました」を押してください`;
   if(LIVE && !connected(t.key)) return `${name}：先に接続してください`;
   if(LIVE && t.s.id==='ig' && fmtOf(t.key)==='ストーリーズ') return `${name}は準備中です（いまはフィードとリール）`;
   if(LIVE && cardMedia[t.key] && cardMedia[t.key].video && !/^video\/(mp4|quicktime)$/.test(cardMedia[t.key].file.type)) return `${name}：動画は mp4 か mov にしてください`;
@@ -1944,6 +1958,7 @@ function cardHtml(key, s, ks){
         : showText(key) ? aiRowHtml(key) + formsFor(key).map(d => fieldHtml(key, d)).join('') : ''}
       <p class="hint2" data-lh="${key}"${showText(key) && linkHint(key)?'':' hidden'}>${showText(key) ? linkHint(key) : ''}</p>
       ${handTgHtml(key)}
+      ${revHtml(key)}
       <div class="cfoot">${LIVE && !connected(key) ? `<button type="button" class="plug" data-plug="${s.id}"><span class="mini" style="--g:${s.g}" aria-hidden="true">${s.svg}</span>タップして ${s.name} と接続</button>` : ''}<p class="why" data-why="${key}" hidden></p>${savedCard[key] ? `<button type="button" class="csave done" data-save="${key}" disabled>保存完了</button>` : sync ? '' : `<button type="button" class="csave" data-save="${key}">保存</button>`}</div>
     `}</article>`;
 }
@@ -2815,7 +2830,7 @@ csheet.addEventListener('click', e => { if(e.target.closest('[data-cclose]')) cl
 function resetCardOf(postId){
   const key = Object.keys(savedCard).find(k => savedCard[k].postId === postId); if(!key) return;
   if(cardMedia[key]){ cardMedia[key].gone = true; freeMedia(cardMedia[key]); }
-  delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; delete aiHint[key]; textOnly.delete(key); delete savedCard[key];
+  delete cardMedia[key]; dropMore(key); delete cardAt[key]; delete captions[key]; delete aiHint[key]; delete aiReview[key]; textOnly.delete(key); delete savedCard[key];
   keepPlace(key, render);
 }
 // 「取り消す」を押したら、すぐ一覧から消して入力欄も空にもどす。受付係へはうしろで送り、だめだったら元にもどして知らせる（12/16 まなさん：速く）
@@ -3118,6 +3133,12 @@ function groups(){
       fText('bookUrl','予約ページのURL','https://beauty.hotpepper.jp/…','url', st.bookUrl||'') +
       fText('area','お店の場所（駅名・地名）','※例：恵比寿','text', st.area || '') +
       hint('文に自然に入れて、近くで探している人に見つけてもらいます') +
+      // AI の文に使う（12/28 新しい設計：登録があれば写真より優先・未登録は推測しない）
+      fText('biz','業種','※例：美容室・カフェ・保育園','text', st.biz || '') +
+      fText('product','商品・サービス','※例：カット、カラー、ヘッドスパ','text', st.product || '') +
+      fText('concept','お店の考え方','※例：毎日の手入れが楽になる髪に','text', st.concept || '') +
+      fText('target','来てほしいお客さま','※例：近くで働く人','text', st.target || '') +
+      hint('AI が文を作るときに使います。空の欄は、写真から考えます') +
       fArea('always','いつも入れる言葉','※1行に1つ') + phraseHtml() +
       fText('never','使わない言葉','例：激安、絶対','text', st.never||'')},
     {icon:sn('ig'), body:
