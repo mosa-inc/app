@@ -1482,6 +1482,11 @@ async function makeDraft(key){
   const t0 = performance.now();
   vals(key);
   draftMs[key] = Math.round(performance.now() - t0);
+  // 本番では、写真を入れたらすぐ AI が写真を見て文を作る（12/28 まなさん：決まった型の文は写真と合わない）。待つあいだ文の欄は空・直せる。だめなときだけ型の文
+  if(LIVE && cardMedia[key] && connected(key)){
+    templateDraft(key, ''); const c = captions[key]; c.body = ''; if(c.title !== undefined) c.title = ''; made[key] = { title: '', body: '' };
+    setTimeout(() => aiDraft(key, '', true, null, true), 0);
+  }
 }
 // ---------- AI の文（12/16 まなさん）----------
 // イメージの言葉（ショート、夏…）を入れて「↑」で作る。何も入れずに「AIにまかせる」でもよい。
@@ -1573,7 +1578,7 @@ async function aiPics(key){
   }
   return { images };
 }
-async function aiDraft(key, hint, noAsk, seen){
+async function aiDraft(key, hint, noAsk, seen, auto){
   if(aiBusy.has(key)) return;
   const job = { snap: capSnap(key), saved: savedCard[key] };
   aiBusy.set(key, job); patchCard(key, true);
@@ -1596,7 +1601,7 @@ async function aiDraft(key, hint, noAsk, seen){
   if(!card) return;
   if(savedCard[key] !== job.saved || (btn && btn.dataset.busy === '1')){ patchCard(key, true); if(!msg) toast('先に保存したので、AI の文は入れていません'); return; }
   if(capSnap(key) !== job.snap){ patchCard(key, true); if(!msg) toast('書きかえた文のままにしました'); return; }
-  if(msg){ patchCard(key, true); toast(msg); return; }
+  if(msg){ if(auto && !capSnap(key).replace('|', '')){ templateDraft(key, hint); patchCard(key); return; } patchCard(key, true); toast(msg); return; }
   // いつもとちがう写真のときだけ、テーマを聞く（12/28 まなさん：美容室・保育園など、どの業種でも写真に合う文に）
   if(!tmpl && see && see.usual === false){ patchCard(key, true); askTheme(key, see, fields); return; }
   if(tmpl) templateDraft(key, hint); else applyDraft(key, fields);
