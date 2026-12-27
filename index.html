@@ -638,10 +638,13 @@
   .cyes .dots::after,.cbtns .dots::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:dots 1.2s steps(4) infinite}
   /* 一覧の「取り消す」は大きめに押せるように、押すとすぐ沈む */
   .thsheet .cq{margin-top:2px}
-  .thchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-  .thchips button{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid rgba(124,104,238,.22);background:rgba(255,255,255,.78);color:#5B4BC4;font:inherit;font-size:15px;font-weight:700;cursor:pointer;
+  .thchips{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 -20px;padding:2px 20px 6px;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 28px),transparent)}
+  .thchips::-webkit-scrollbar{display:none}
+  .thchips button{flex:none;scroll-snap-align:start;white-space:nowrap;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid rgba(124,104,238,.22);background:rgba(255,255,255,.78);color:#5B4BC4;font:inherit;font-size:15px;font-weight:700;cursor:pointer;
     box-shadow:0 8px 16px -12px rgba(124,104,238,.6);touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s cubic-bezier(.3,1.5,.5,1)}
   .thchips button:active{transform:scale(.95)}
+  .thchips button.mine{color:var(--ink-soft);font-weight:500;border-style:dashed}
   .thsheet .hin button:not(:disabled){background:#7C68EE;color:#fff}
   .thsheet .hin button:disabled{opacity:.55}
   .thsheet .cwhat .th video{width:100%;height:100%;object-fit:cover}
@@ -735,7 +738,7 @@
   .tsheet.on{pointer-events:auto}
   .tback{position:absolute;inset:0;background:rgba(60,50,80,.18);opacity:0;transition:opacity .35s}
   .tsheet.on .tback{opacity:1}
-  .tcard{position:absolute;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));max-width:460px;margin:0 auto;padding:20px;border-radius:32px;display:grid;gap:14px;
+  .tcard{position:absolute;left:12px;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + var(--kb,0px));max-width:460px;margin:0 auto;padding:20px;border-radius:32px;display:grid;gap:14px;
     background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(244,237,239,.85));border:1.5px solid rgba(255,255,255,.9);
     -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 40px 70px -20px rgba(60,50,80,.5);
     opacity:0;transform:translateY(40px) scale(.96);filter:blur(6px);transition:transform .55s cubic-bezier(.16,1,.3,1),opacity .4s,filter .4s}
@@ -1570,7 +1573,7 @@ async function aiPics(key){
   }
   return { images };
 }
-async function aiDraft(key, hint, noAsk){
+async function aiDraft(key, hint, noAsk, seen){
   if(aiBusy.has(key)) return;
   const job = { snap: capSnap(key), saved: savedCard[key] };
   aiBusy.set(key, job); patchCard(key, true);
@@ -1579,7 +1582,7 @@ async function aiDraft(key, hint, noAsk){
     if(!LIVE){ await new Promise(r => setTimeout(r, demoAiMs)); tmpl = true; }
     else {
       const out = await Promise.race([
-        aiPics(key).catch(() => ({ images: [] })).then(p => api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint, images: p.images, video: !!p.video, noAsk: !!noAsk })),
+        (seen ? Promise.resolve({ images: [] }) : aiPics(key).catch(() => ({ images: [] }))).then(p => api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint, images: p.images, video: !!p.video, noAsk: !!noAsk, seen: seen || null })),
         new Promise((_, no) => setTimeout(() => no(new Error('ai_slow')), AI_WAIT)) ]);
       fields = out.fields || {}; see = out.see || null;
       if(out.tags && out.tags.length) aiTags[key] = out.tags;   // ＃の板の「よく探されている＃」に使う
@@ -1608,29 +1611,39 @@ async function aiDraft(key, hint, noAsk){
 /* テーマの板：AI が考えたテーマ（タップで作る）・自分で書く・このままの文にする */
 const thSheet = $('#thsheet'); let thFor = null;
 function askTheme(key, see, fields){
-  thFor = { key, fields, snap: capSnap(key) };
+  thFor = { key, fields, see, snap: capSnap(key) };
   const m = cardMedia[key] || {};
   const th = m.video ? `<video src="${esc(m.url || '')}" muted playsinline preload="metadata"></video>` : m.url ? `<img src="${esc(m.url)}" alt="">` : '';
-  $('#thWhat').innerHTML = `<span class="th" style="--g:var(--pill)">${th}</span><span><b>${esc(see.what || 'いつもとちがう写真です')}</b><small>いつもとちがう写真です</small></span>`;
-  $('#thChips').innerHTML = (see.themes || []).map(t => `<button type="button" data-th="${esc(t)}">${esc(t)}</button>`).join('');
+  $('#thWhat').innerHTML = `<span class="th" style="--g:var(--pill)">${th}</span><span><b>${esc(see.what || 'いつもとちがう写真です')}</b><small>テーマに沿って文章を考えます</small></span>`;
+  const ai = (see.themes || []).slice(0, 5), mine = thHist().filter(t => !ai.includes(t)).slice(0, 3);
+  $('#thChips').innerHTML = ai.map(t => `<button type="button" data-th="${esc(t)}">${esc(t)}</button>`).join('')
+    + mine.map(t => `<button type="button" class="mine" data-th="${esc(t)}">${esc(t)}</button>`).join('');
+  $('#thChips').scrollLeft = 0;
   $('#thIn').value = ''; $('#thGo').disabled = true;
   thSheet.classList.add('on'); thSheet.setAttribute('aria-hidden', 'false');
 }
 function closeTheme(){ thSheet.classList.remove('on'); thSheet.setAttribute('aria-hidden', 'true'); const f = thFor; thFor = null; return f; }
 function goTheme(t){
   t = String(t || '').trim(); if(!t || !thFor) return;
-  const f = closeTheme(); aiHint[f.key] = t; aiDraft(f.key, t, true);
+  store.set('thHist', JSON.stringify([t].concat(thHist().filter(x => x !== t)).slice(0, 8)));   // 前に使ったテーマは、次から列のうしろに出す
+  const f = closeTheme(); aiHint[f.key] = t; aiDraft(f.key, t, true, f.see);
 }
+function thHist(){ try{ const a = JSON.parse(store.get('thHist') || '[]'); return Array.isArray(a) ? a.map(String) : []; }catch(_){ return []; } }
+/** テーマを選ばずに閉じたとき（このまま・うしろをタップ）：AI がもう作った文を入れる */
+function keepTheme(){ const f = closeTheme();
+  if(f && capSnap(f.key) === f.snap && list.querySelector(`[data-card="${f.key}"]`)){ applyDraft(f.key, f.fields); patchCard(f.key); } }
 thSheet.addEventListener('click', e => {
   const c = e.target.closest('[data-th]'); if(c){ goTheme(c.dataset.th); return; }
   if(e.target.closest('#thGo')){ goTheme($('#thIn').value); return; }
-  if(e.target.closest('#thKeep')){ const f = closeTheme();
-    if(f && capSnap(f.key) === f.snap && list.querySelector(`[data-card="${f.key}"]`)){ applyDraft(f.key, f.fields); patchCard(f.key); } return; }
-  if(e.target.closest('[data-thclose]')) closeTheme();
+  if(e.target.closest('#thKeep') || e.target.closest('[data-thclose]')) keepTheme();
 });
 $('#thIn').addEventListener('input', e => { $('#thGo').disabled = !e.target.value.trim(); });
 $('#thIn').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); goTheme(e.target.value); } });
-document.addEventListener('keydown', e => { if(e.key === 'Escape' && thSheet.classList.contains('on')){ e.stopImmediatePropagation(); closeTheme(); } }, true);
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && thSheet.classList.contains('on')){ e.stopImmediatePropagation(); keepTheme(); } }, true);
+/* キーボードが出たら、下の板をキーボードの上に（iPhone は fixed の下がキーボードにかくれる・12/28 まなさん） */
+if(window.visualViewport){ const vv = visualViewport, kb = () => { const h = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+  document.documentElement.style.setProperty('--kb', (h > 80 ? h : 0) + 'px'); };
+  vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
 /** 1枚のカードだけ書きなおす（ほかのカードで入力中でも、カーソルや変換をこわさない） */
 function patchCard(key, onlyAi){
   const el = list.querySelector(`[data-card="${key}"]`); if(!el) return;
