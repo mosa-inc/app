@@ -1353,6 +1353,7 @@ fileIn.addEventListener('change', ()=>{
     v.onloadedmetadata = () => { m.w = v.videoWidth; m.h = v.videoHeight; m.dur = v.duration; if(cardMedia[key] === m) patchImg(key); }; v.src = m.url; }
   else startPhoto(m, f, () => { if(cardMedia[key] === m) patchImg(key); });
   if(m.video) prepEdit(key);
+  if(LIVE && window.ReelEdit && ReelEdit.loadFace) setTimeout(() => ReelEdit.loadFace().catch(() => {}), 1200);   // 「AIにまかせる」で写真を見せるとき、顔を見つける道具を待たない
   // 写真を入れたら、その SNS 向けの文を作る（選ぶ手間はなし。出てきた文を直す）
   if(!captions[key]){
     drafting.add(key);
@@ -1499,6 +1500,57 @@ const aiBusy = new Map();
 let demoAiMs = 700;
 const AI_WAIT = 15000;   // これより長くかかるときは、あきらめて今の文のまま
 const capSnap = key => { const c = captions[key] || {}; return normT(c.title) + '|' + normT(c.body); };
+/* AI に写真を見てもらう（12/28 まなさん：偏見なしに、どういう写真かをちゃんと見て、その写真に合う文を作る）
+ * 送るのは、スマホの中で顔をモザイクにした小さい写真（写真は3枚まで・動画は3コマ）。顔を見つける道具が読めないときは送らない（文字だけで作る）。 */
+const aiPicMemo = new WeakMap();
+function aiMosaic(cv, b){
+  // 顔（まゆ〜あご）だけ。髪は見せたいので、おでこから上と顔のまわりはぼかさない
+  const x = Math.max(0, b.originX - b.width * .08), y = Math.max(0, b.originY - b.height * .02);
+  const w = Math.min(cv.width - x, b.width * 1.16), h = Math.min(cv.height - y, b.height * 1.12);
+  if(w < 2 || h < 2) return;
+  const t = document.createElement('canvas'), q = Math.max(6, w / 6); t.width = Math.max(1, Math.round(w / q)); t.height = Math.max(1, Math.round(h / q));
+  t.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, t.width, t.height);
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(t, 0, 0, t.width, t.height, x, y, w, h); c.imageSmoothingEnabled = true;
+}
+function aiShot(el, det){
+  const W = el.naturalWidth || el.videoWidth, H = el.naturalHeight || el.videoHeight; if(!W || !H) return null;
+  const big = document.createElement('canvas'), sc = Math.min(1, 900 / Math.max(W, H));
+  big.width = Math.round(W * sc); big.height = Math.round(H * sc); big.getContext('2d').drawImage(el, 0, 0, big.width, big.height);
+  const r = det.detect(big); (r.detections || []).forEach(d => d.boundingBox && aiMosaic(big, d.boundingBox));
+  const sm = document.createElement('canvas'), s2 = Math.min(1, 640 / Math.max(big.width, big.height));
+  sm.width = Math.round(big.width * s2); sm.height = Math.round(big.height * s2); sm.getContext('2d').drawImage(big, 0, 0, sm.width, sm.height);
+  return sm.toDataURL('image/jpeg', .8).split(',')[1];
+}
+const aiImg = u => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = u; });
+function aiFrames(url, det){
+  return new Promise(res => {
+    const v = document.createElement('video'), out = []; let ts = [], k = 0;
+    const done = () => { clearTimeout(tm); v.removeAttribute('src'); v.load(); res(out); };
+    const tm = setTimeout(done, 5000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.onloadedmetadata = () => { const d = v.duration || 1; ts = [.2, .5, .8].map(f => Math.max(.2, Math.min(d - .15, d * f))); v.currentTime = ts[0]; };
+    v.onseeked = () => { try{ const b = aiShot(v, det); if(b) out.push(b); }catch(_){}
+      if(++k < ts.length) v.currentTime = ts[k]; else done(); };
+    v.onerror = done; v.src = url;
+  });
+}
+async function aiPics(key){
+  const m = cardMedia[key]; if(!m || !window.ReelEdit || !ReelEdit.loadFace) return { images: [] };
+  let det; try{ det = await ReelEdit.loadFace(); }catch(_){ return { images: [] }; }
+  if(m.video){
+    const c = aiPicMemo.get(m); if(c && c.k === m.url) return { images: c.b, video: true };
+    const b = await aiFrames(m.url, det); if(b.length) aiPicMemo.set(m, { k: m.url, b });
+    return { images: b, video: true };
+  }
+  const items = [m].concat((cardMore[key] || []).slice(0, 2)), images = [];
+  for(const x of items){
+    if(!x || !x.url) continue;
+    const c = aiPicMemo.get(x); if(c && c.k === x.url){ images.push(c.b); continue; }
+    const el = await aiImg(x.url); if(!el) continue;
+    try{ const b = aiShot(el, det); if(b){ aiPicMemo.set(x, { k: x.url, b }); images.push(b); } }catch(_){}
+  }
+  return { images };
+}
 async function aiDraft(key, hint){
   if(aiBusy.has(key)) return;
   const job = { snap: capSnap(key), saved: savedCard[key] };
@@ -1508,7 +1560,7 @@ async function aiDraft(key, hint){
     if(!LIVE){ await new Promise(r => setTimeout(r, demoAiMs)); tmpl = true; }
     else {
       const out = await Promise.race([
-        api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint }),
+        aiPics(key).catch(() => ({ images: [] })).then(p => api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint, images: p.images, video: !!p.video })),
         new Promise((_, no) => setTimeout(() => no(new Error('ai_slow')), AI_WAIT)) ]);
       fields = out.fields || {};
       if(out.tags && out.tags.length) aiTags[key] = out.tags;   // ＃の板の「よく探されている＃」に使う
