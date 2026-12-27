@@ -637,6 +637,14 @@
   .cyes.saving::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);background-size:220% 100%;animation:shine 1.1s linear infinite}
   .cyes .dots::after,.cbtns .dots::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:dots 1.2s steps(4) infinite}
   /* 一覧の「取り消す」は大きめに押せるように、押すとすぐ沈む */
+  .thsheet .cq{margin-top:2px}
+  .thchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .thchips button{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid rgba(124,104,238,.22);background:rgba(255,255,255,.78);color:#5B4BC4;font:inherit;font-size:15px;font-weight:700;cursor:pointer;
+    box-shadow:0 8px 16px -12px rgba(124,104,238,.6);touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s cubic-bezier(.3,1.5,.5,1)}
+  .thchips button:active{transform:scale(.95)}
+  .thsheet .hin button:not(:disabled){background:#7C68EE;color:#fff}
+  .thsheet .hin button:disabled{opacity:.55}
+  .thsheet .cwhat .th video{width:100%;height:100%;object-fit:cover}
   .bx .act{min-height:40px;min-width:64px;padding:8px 10px;margin:-8px -10px -8px 0;border-radius:999px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
   .bx button.act:active{transform:scale(.92);background:rgba(224,71,91,.1);color:#E0475B}
   .bx li.going{opacity:.45;transition:opacity .2s}
@@ -1010,6 +1018,17 @@
       <div class="cwhat" id="cWhat"></div>
       <p class="cnote">取り消すと投稿されません（元にはもどせません）</p>
       <div class="cbtns"><button type="button" class="cno" id="cNo" data-cclose>やめる</button><button type="button" class="cyes" id="cYes">取り消す</button></div>
+    </div>
+  </div>
+  <!-- いつもとちがう写真のときだけ、テーマを聞く板（ふわっと・12/28 まなさん） -->
+  <div class="tsheet hsheet csheet thsheet" id="thsheet" aria-hidden="true">
+    <div class="tback" data-thclose></div>
+    <div class="tcard" role="dialog" aria-labelledby="thQ">
+      <div class="cwhat" id="thWhat"></div>
+      <p class="cq" id="thQ">どんな投稿にしますか？</p>
+      <div class="thchips" id="thChips"></div>
+      <div class="hin"><input id="thIn" placeholder="テーマを書く" aria-label="テーマ" enterkeyhint="send" autocomplete="off" spellcheck="false"><button type="button" id="thGo" disabled>作る</button></div>
+      <button type="button" class="ono" id="thKeep">このままの文にする</button>
     </div>
   </div>
   <div class="pv" id="pv" aria-hidden="true"><div class="pvback" data-pvclose></div><div class="pvcard" role="dialog" aria-label="投稿の中身" id="pvCard"></div></div>
@@ -1551,18 +1570,18 @@ async function aiPics(key){
   }
   return { images };
 }
-async function aiDraft(key, hint){
+async function aiDraft(key, hint, noAsk){
   if(aiBusy.has(key)) return;
   const job = { snap: capSnap(key), saved: savedCard[key] };
   aiBusy.set(key, job); patchCard(key, true);
-  let fields = null, tmpl = false, msg = '';
+  let fields = null, tmpl = false, msg = '', see = null;
   try{
     if(!LIVE){ await new Promise(r => setTimeout(r, demoAiMs)); tmpl = true; }
     else {
       const out = await Promise.race([
-        aiPics(key).catch(() => ({ images: [] })).then(p => api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint, images: p.images, video: !!p.video })),
+        aiPics(key).catch(() => ({ images: [] })).then(p => api('draft', { sns: snsOf(key), who: baseKey(key).split(':')[1] || 'shop', hint, images: p.images, video: !!p.video, noAsk: !!noAsk })),
         new Promise((_, no) => setTimeout(() => no(new Error('ai_slow')), AI_WAIT)) ]);
-      fields = out.fields || {};
+      fields = out.fields || {}; see = out.see || null;
       if(out.tags && out.tags.length) aiTags[key] = out.tags;   // ＃の板の「よく探されている＃」に使う
     }
   }catch(err){
@@ -1575,6 +1594,8 @@ async function aiDraft(key, hint){
   if(savedCard[key] !== job.saved || (btn && btn.dataset.busy === '1')){ patchCard(key, true); if(!msg) toast('先に保存したので、AI の文は入れていません'); return; }
   if(capSnap(key) !== job.snap){ patchCard(key, true); if(!msg) toast('書きかえた文のままにしました'); return; }
   if(msg){ patchCard(key, true); toast(msg); return; }
+  // いつもとちがう写真のときだけ、テーマを聞く（12/28 まなさん：美容室・保育園など、どの業種でも写真に合う文に）
+  if(!tmpl && see && see.usual === false){ patchCard(key, true); askTheme(key, see, fields); return; }
   if(tmpl) templateDraft(key, hint); else applyDraft(key, fields);
   patchCard(key);
   // ほかのカードへ進んでいたら、できたことだけ小さく知らせる
@@ -1584,6 +1605,32 @@ async function aiDraft(key, hint){
     toast(`${s ? s.name : ''} ${n}件目の文ができました`);
   }
 }
+/* テーマの板：AI が考えたテーマ（タップで作る）・自分で書く・このままの文にする */
+const thSheet = $('#thsheet'); let thFor = null;
+function askTheme(key, see, fields){
+  thFor = { key, fields, snap: capSnap(key) };
+  const m = cardMedia[key] || {};
+  const th = m.video ? `<video src="${esc(m.url || '')}" muted playsinline preload="metadata"></video>` : m.url ? `<img src="${esc(m.url)}" alt="">` : '';
+  $('#thWhat').innerHTML = `<span class="th" style="--g:var(--pill)">${th}</span><span><b>${esc(see.what || 'いつもとちがう写真です')}</b><small>いつもとちがう写真です</small></span>`;
+  $('#thChips').innerHTML = (see.themes || []).map(t => `<button type="button" data-th="${esc(t)}">${esc(t)}</button>`).join('');
+  $('#thIn').value = ''; $('#thGo').disabled = true;
+  thSheet.classList.add('on'); thSheet.setAttribute('aria-hidden', 'false');
+}
+function closeTheme(){ thSheet.classList.remove('on'); thSheet.setAttribute('aria-hidden', 'true'); const f = thFor; thFor = null; return f; }
+function goTheme(t){
+  t = String(t || '').trim(); if(!t || !thFor) return;
+  const f = closeTheme(); aiHint[f.key] = t; aiDraft(f.key, t, true);
+}
+thSheet.addEventListener('click', e => {
+  const c = e.target.closest('[data-th]'); if(c){ goTheme(c.dataset.th); return; }
+  if(e.target.closest('#thGo')){ goTheme($('#thIn').value); return; }
+  if(e.target.closest('#thKeep')){ const f = closeTheme();
+    if(f && capSnap(f.key) === f.snap && list.querySelector(`[data-card="${f.key}"]`)){ applyDraft(f.key, f.fields); patchCard(f.key); } return; }
+  if(e.target.closest('[data-thclose]')) closeTheme();
+});
+$('#thIn').addEventListener('input', e => { $('#thGo').disabled = !e.target.value.trim(); });
+$('#thIn').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); goTheme(e.target.value); } });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && thSheet.classList.contains('on')){ e.stopImmediatePropagation(); closeTheme(); } }, true);
 /** 1枚のカードだけ書きなおす（ほかのカードで入力中でも、カーソルや変換をこわさない） */
 function patchCard(key, onlyAi){
   const el = list.querySelector(`[data-card="${key}"]`); if(!el) return;
