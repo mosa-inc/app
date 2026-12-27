@@ -3,7 +3,7 @@
  * ・文字：見出し・最後に店名
  * ・音楽：なし／元の音／スマホの中で作る曲（3つ・だれの権利もない）／自分の曲。音楽の拍に合わせて切りかえられる
  * 動画も曲もどこにも送らない。できた1本だけを、いつもどおり受付係へ。
- * ReelEdit.open({ files, shop, mode, opts }) → { file, url, w, h, dur, sound, same, opts } か null（やめた）
+ * ReelEdit.open({ files, shop, mode, opts, start }) →（start：開いたらすぐ作りはじめる） { file, url, w, h, dur, sound, same, opts } か null（やめた）
  * ReelEdit.warm()：音を出せるようにする（タップの中で呼ぶ。iPhone の決まり）
  * 12/24 までは見本から gen_reel.py で作っていた。いまはこのファイルを直接直す。 */
 window.ReelEdit = (() => {
@@ -546,7 +546,7 @@ function makePlan(clips0, o, song, ai) {
   return { segs, total, beat, tm: { tIn, tOut, endAt, pop: !!beat } };
 }
 
-function open({ files, shop, mode, opts, analyze }) {
+function open({ files, shop, mode, opts, analyze, start }) {
   return new Promise(done => {
     const host = document.createElement('div'); document.body.appendChild(host);
     const root = host.attachShadow({ mode: 'open' });
@@ -1029,6 +1029,7 @@ function open({ files, shop, mode, opts, analyze }) {
         if (opts == null && o.mode === 'keep') o.music = 'orig';   // そのまま使うときは、はじめは元の音
         await Promise.all(clips.map(c => c.seek(o.mode === 'auto' && c.dur > 2 ? Math.min(.5, c.dur * .1) : 0)));
         $('idle').hidden = true; drawOpts(); drawPreview(); startAI();
+        if (start && !pass()) make();   // 「編集」ボタンから開いたときは、すぐ編集の演出を始める（12/27 まなさん）
         Promise.all(clips.map(audioOf)).then(() => { if (!closed) { drawOpts(); } });
       } catch (err) { $('msg').textContent = '読みこめない動画がありました'; $('idle').hidden = true; }
     })();

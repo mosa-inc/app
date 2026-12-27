@@ -682,6 +682,9 @@
   .cimg .fix svg{width:18px;height:18px}
   .cimg .fix[aria-pressed=true]{color:#fff;border-color:rgba(255,255,255,.6);background:var(--fresh)}
   .cimg .fix:disabled{opacity:.7;cursor:default}
+  /* 動画の編集（12/27 まなさん：どこを押すかすぐわかるように、むらさきで目立たせる） */
+  .cimg .fix.redit{min-height:40px;padding:6px 16px 6px 12px;font-size:14px;color:#fff;border-color:rgba(255,255,255,.55);background:linear-gradient(135deg,#9C8BFF,#7C68EE);box-shadow:0 8px 18px -8px rgba(124,104,238,.9)}
+  .cimg .fix.redit[aria-pressed=true]{background:var(--fresh)}
   /* 文字を入れる（12/25 まなさん：インスタと同じ使い心地・写真に合う見せ方を自動で） */
   .cimg .txtb{position:absolute;right:8px;bottom:8px;display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:4px 12px 4px 9px;border-radius:999px;cursor:pointer;
     font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:1px solid var(--edge);background:rgba(244,237,239,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -1286,6 +1289,8 @@ snsBox.addEventListener('click', e=>{
 /** リールは動画を何本も入れて、スマホの中で1本に編集できる（12/24 まなさん・reel-edit.js） */
 const isReel = key => snsOf(key) === 'ig' && fmtOf(key) === 'リール';
 const reelEditOk = () => !!(window.ReelEdit && ReelEdit.supported());
+/** 動画を入れられるカードは、どれでも「編集」できる（12/27 まなさん：ボタンで編集の画面へ） */
+const canEdit = key => mediaRule(key).kind !== 'image' && reelEditOk();
 let pickFor = null, pickMore = false;
 const fileIn = $('#file');
 function pickPhoto(key, more){
@@ -1293,22 +1298,22 @@ function pickPhoto(key, more){
   const k = mediaRule(key).kind;
   fileIn.accept = more ? 'image/*' : LIVE && snsOf(key)==='ig' && fmtOf(key)==='フィード' ? 'image/jpeg,image/png,image/heic,image/webp'
     : k==='image' ? 'image/*' : k==='video' ? 'video/*' : 'image/*,video/*';
-  fileIn.multiple = maxImgs(key) > 1 && k !== 'video' || isReel(key) && reelEditOk();   // 写真は何枚かまとめて選べる。リールは動画を何本も（スマホの中で1本に編集）
-  if(isReel(key) && reelEditOk()) ReelEdit.warm();   // 音楽を入れるときのため（iPhone はタップの中でないと音が出せない）
+  fileIn.multiple = maxImgs(key) > 1 && k !== 'video' || canEdit(key);   // 写真は何枚かまとめて選べる。リールは動画を何本も（スマホの中で1本に編集）
+  if(canEdit(key)) ReelEdit.warm();   // 音楽を入れるときのため（iPhone はタップの中でないと音が出せない）
   fileIn.click();
 }
 /** リールの編集の画面を開く（何本も入れたとき・「文字・音楽」を押したとき）。元の動画は src に残して、何度でも作りなおせる */
-function openReelEdit(key, src, opts){
+function openReelEdit(key, src, opts, start){
   // AI に動画を見てもらう（顔をぼかした静止画だけ・12/25 まなさん）。見本では、まねの答え
   const analyze = LIVE ? (p => api('vision', { ...p, sns: 'ig', hint: curHint || '' }).catch(() => null))
     : (p => new Promise(r => setTimeout(() => r({ ok: true, kind: 'ビフォーアフター', reason: 'アフターがきれいなので、最初の1秒に見せます。今週は「透明感カラー」がよく探されています', title: '透明感カラー',
         order: [...Array(p.clips).keys()], scores: p.frames.map((_, i) => i === p.frames.length - 1 ? 9 : 5 + (i % 3)), hook: p.frames.length - 1, pace: 'ふつう' }), 1800)));
-  ReelEdit.open({ files: src, shop: accSt(key).shopName, opts, analyze }).then(r => {
+  ReelEdit.open({ files: src, shop: accSt(key).shopName, opts, analyze, start, mode: start && !opts ? 'auto' : undefined }).then(r => {
     if(!r) return;
     const old = cardMedia[key]; if(old && old.url !== r.url){ old.gone = true; freeMedia(old); }
     cardMedia[key] = { file: r.file, url: r.url, video: true, w: r.w, h: r.h, dur: r.dur, edited: r.same ? 0 : src.length, sound: r.sound, src, opts: r.opts };
     if(!captions[key]){ drafting.add(key); makeDraft(key).catch(() => {}).finally(() => { drafting.delete(key); render(); }); }
-    render();
+    render(); showCard(key);   // もどったら、そのカード（動画と文）のところへ
   });
 }
 /** 2枚目からの写真を足す（SNS ごとの枚数まで） */
@@ -1330,7 +1335,7 @@ fileIn.addEventListener('change', ()=>{
   const key = pickFor;
   if(pickMore){ addMore(key, fs); render(); return; }
   const vids = fs.filter(x => x.type.startsWith('video'));
-  if(isReel(key) && vids.length > 1 && reelEditOk()){
+  if(canEdit(key) && vids.length > 1){
     openReelEdit(key, vids.slice(0, 5));
     if(vids.length > 5) toast('動画は5本までつなげます');
     return;
@@ -1339,7 +1344,7 @@ fileIn.addEventListener('change', ()=>{
   if(cardMedia[key]){ cardMedia[key].gone = true; freeMedia(cardMedia[key]); }
   const isVid = f.type.startsWith('video');
   const m = cardMedia[key] = isVid ? {file:f, url:URL.createObjectURL(f), video:true} : {video:false, fixState:'busy'};
-  if(m.video && isReel(key)) m.src = [f];   // 1本のリールは、そのまま入れる（あとから「文字・音楽」で足せる）
+  if(m.video && canEdit(key)) m.src = [f];   // 1本の動画は、そのまま入れる（あとから「編集」で切る・文字・音楽）
   // 縦横と長さを読んで、形に合うかを確かめる（写真は、見る用の小さい写真を作るときに分かる）
   if(m.video){ const v = document.createElement('video'); v.preload = 'metadata';
     v.onloadedmetadata = () => { m.w = v.videoWidth; m.h = v.videoHeight; m.dur = v.duration; if(cardMedia[key] === m) patchImg(key); }; v.src = m.url; }
@@ -1645,7 +1650,7 @@ function mediaProblem(key){
   if(!m) return '';
   if(r.kind==='image' && m.video) return 'この形には写真を入れてください';
   if(r.kind==='video' && !m.video) return 'この形には動画を入れてください';
-  if(r.vertical && m.video && m.w && m.h / m.w < 1.6) return m.src && isReel(key) && reelEditOk() ? '縦長（9:16）の動画にしてください（「文字・音楽」で縦に切りぬけます）' : '縦長（9:16）の動画にしてください';
+  if(r.vertical && m.video && m.w && m.h / m.w < 1.6) return m.src && canEdit(key) ? '縦長（9:16）の動画にしてください（「編集」で縦に切りぬけます）' : '縦長（9:16）の動画にしてください';
   if(r.maxSec && m.video && m.dur > r.maxSec) return `動画は${r.maxSec >= 60 ? Math.round(r.maxSec/60) + '分' : r.maxSec + '秒'}までです`;
   return '';
 }
@@ -1732,11 +1737,12 @@ function openText(key){
   });
 }
 /** リールの動画に「文字・音楽」（もう編集した動画にも、見出し・店名・音楽を足せる・12/24 まなさん） */
+const SCISS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.2 15.8 19 3M15.8 15.8 5 3"/></svg>';
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
 function reditHtml(key){
   const m = cardMedia[key];
-  if(!m || !m.video || !m.src || !isReel(key) || !reelEditOk()) return '';
-  return `<button type="button" class="fix" data-redit="${key}" aria-pressed="${!!m.edited || !!m.sound && !!m.opts}">${NOTE}${m.edited ? '編集しなおす' : '文字・音楽'}</button>`;
+  if(!m || !m.video || !m.src || !canEdit(key)) return '';
+  return `<button type="button" class="fix redit" data-redit="${key}" aria-pressed="${!!m.opts}">${SCISS}${m.opts ? '編集しなおす' : '編集'}</button>`;
 }
 function imgHtml(key){
   const m = cardMedia[key];
@@ -1864,7 +1870,7 @@ list.addEventListener('click', e=>{
     onField({target: box}); return;
   }
   const re = e.target.closest('[data-redit]');
-  if(re){ const k = re.dataset.redit, m = cardMedia[k]; if(m && m.src){ ReelEdit.warm(); openReelEdit(k, m.src, m.opts); } return; }
+  if(re){ const k = re.dataset.redit, m = cardMedia[k]; if(m && m.src){ ReelEdit.warm(); openReelEdit(k, m.src, m.opts, true); } return; }
   const sv = e.target.closest('video[data-snd]'); if(sv){ sv.muted = !sv.muted; return; }
   const fx = e.target.closest('[data-fix]');
   if(fx){ const m = cardMedia[fx.dataset.fix]; if(m && m.fixed){
