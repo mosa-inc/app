@@ -72,6 +72,7 @@ self.addEventListener('notificationclick', e => {
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!url.startsWith(self.registration.scope)) { await self.clients.openWindow(url); return; }   // 調査隊の報告など、外のページ
     for (const c of cs) if (c.url.startsWith(self.registration.scope)) { await c.focus(); if (/finish=1/.test(url)) c.postMessage({ kind: 'finish' }); return; }
     await self.clients.openWindow(url);
   })());
