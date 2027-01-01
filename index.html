@@ -3326,7 +3326,7 @@ function paintPush(){
   const head = (sub, on) => `<div class="ph"><span class="ico" aria-hidden="true">${BELL}</span><span><b>お知らせ</b><small>${sub}</small></span>${on ? '<span class="pon">オン</span>' : ''}</div>`;
   if(pushOn()){
     el.innerHTML = head('「仕上げの時間」になったら、アプリを閉じていてもこのスマホに届きます', true)
-      + `<div class="prow"><button type="button" data-ptest>ためしに送る</button><button type="button" class="quiet" data-poff>やめる</button></div>`;
+      + `<div class="prow"><button type="button" data-ptest>ためしに送る</button><button type="button" class="quiet" data-poff>やめる</button></div>` + otherDev();
     return;
   }
   if(LIVE && isIOS && !isHomeApp()){
@@ -3340,7 +3340,13 @@ function paintPush(){
   if(LIVE && !canPush()){ el.innerHTML = head('このブラウザでは知らせを受けられません。アプリを開いたときに画面でお知らせします', false); return; }
   const denied = LIVE && Notification.permission === 'denied';
   el.innerHTML = head(denied ? '知らせが止められています。スマホの「設定」→ 通知 → MOSA をオンにしてください' : '「仕上げの時間」になったら、アプリを閉じていてもこのスマホにお知らせします', false)
-    + (denied ? '' : `<button type="button" class="pgo" data-pon>お知らせをオンにする</button>`);
+    + (denied ? '' : `<button type="button" class="pgo" data-pon>お知らせをオンにする</button>`) + otherDev();
+}
+/** ほかの端末（パソコン・2台目のスマホ）を同じ人として使う番号 */
+function otherDev(){
+  if(!LIVE) return '';
+  return linkCode ? `<div class="pcode"><b>${linkCode}</b><small>ほかの端末の MOSA で「前のスマホ・Safari で使っていた方」に入れる（10分）</small></div>`
+                  : `<p class="pnote">パソコンなど、ほかの端末でも同じように使う：<button type="button" class="plinkbtn" data-plink>番号を出す</button></p>`;
 }
 $('#pushBox').addEventListener('click', async e => {
   const b = e.target.closest('button'); if(!b) return;
