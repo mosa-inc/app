@@ -3177,7 +3177,9 @@ function groups(){
 function drawSettings(){
   const openIds = [...document.querySelectorAll('.group[open]')].map(d=>d.dataset.id);
   const st = (ME && ME.settings) || {};
-  $('#setForm').innerHTML = groups().map(g=>{
+  // 自分の名前（右上に出る名前。ここで変えられる・27/01/03 まなさん）
+  const myName = LIVE ? `<div class="f myname"><label for="myName">自分の名前</label><input id="myName" name="myName" type="text" maxlength="20" value="${esc((ME && ME.staff) || '')}" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>` : '';
+  $('#setForm').innerHTML = myName + groups().map(g=>{
     const chip = g.chip !== undefined ? g.chip : (['shop','time','list'].includes(g.icon.id) ? '' : statusChip(g.icon.id));
     const isOpen = openIds.length ? openIds.includes(g.icon.id) : g.open;
     return `<details class="group" data-id="${g.icon.id}"${isOpen?' open':''} style="--g:${g.icon.g};--c:${g.icon.c}">
