@@ -762,7 +762,6 @@
   .hin button{flex:none;height:48px;padding:0 18px;border-radius:999px;border:0;background:rgba(124,104,238,.14);color:#5B4BC4;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
   .hsheet .tagpick{max-height:30vh;overflow:auto}
   /* お店の切りかえ（12/15 まなさん：Agu と Wolly のように、いくつかのお店に投稿する人） */
-  header.me .names{cursor:pointer;-webkit-tap-highlight-color:transparent}
   header.me .names .sw{align-self:center;width:9px;height:9px;margin-left:-8px;border-right:1.6px solid #B3A8B2;border-bottom:1.6px solid #B3A8B2;transform:translateY(-2px) rotate(45deg)}
   .is-join header.me .names .sw{display:none}
   .shoplist{display:grid;gap:8px}
@@ -909,7 +908,7 @@
 
   <main class="wrap" id="app">
     <header class="me">
-      <div class="names" id="names" role="button" tabindex="0" aria-label="お店を切りかえる"><span id="shopName"></span><span id="staffName"></span><i class="sw" aria-hidden="true"></i></div>
+      <div class="names" id="names"><span id="shopName"></span><span id="staffName"></span></div>
       <button class="menu hbtn" type="button" id="boxBtn" aria-label="保存ボックスをひらく" aria-expanded="false" aria-controls="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5l2.2-7.1A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.4L20 13.5"/><path d="M4 13.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4.5h-4.5a3.5 3.5 0 0 1-7 0z"/></svg><span class="badge" id="boxBadge" hidden></span></button>
       <button class="menu" type="button" id="menuBtn" aria-label="初期設定をひらく" aria-expanded="false" aria-controls="settings"><i></i><i></i><i></i></button>
     </header>
@@ -3089,7 +3088,8 @@ function sbMeField(){
   const off = 'spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"';
   return `<div class="f"><label for="acc|sb:me|name">${exLabel('サロンボードでの自分の名前', '※投稿者の名前。例：山田 花子')}</label><input id="acc|sb:me|name" name="acc|sb:me|name" type="text" value="${esc(a.name || '')}" ${off}></div>
     <div class="f"><label for="acc|sb:me|always">${exLabel('自分がいつも入れる言葉', '※1行に1つ')}</label><textarea id="acc|sb:me|always" name="acc|sb:me|always">${esc(a.always || '')}</textarea></div>
-    <div class="f"><label for="acc|sb:me|never">自分が使わない言葉</label><input id="acc|sb:me|never" name="acc|sb:me|never" type="text" value="${esc(a.never || '')}" ${off}></div>`;
+    <div class="f"><label for="acc|sb:me|never">自分が使わない言葉</label><input id="acc|sb:me|never" name="acc|sb:me|never" type="text" value="${esc(a.never || '')}" ${off}></div>
+    ${hint(a.auto ? 'サロンボードの今までの投稿から入れました。いらない言葉は消してください' : (a.always || a.never) ? '' : '入れなくて大丈夫です。サロンボードとつながったら、今までの投稿から自動で入れます')}`;
 }
 function accFields(key){
   const a = ((ME && ME.settings && ME.settings.acc) || {})[key] || {}, nm = f => `acc|${key}|${f}`;
@@ -3492,8 +3492,7 @@ function openShops(){
   ssheet.classList.add('on'); ssheet.setAttribute('aria-hidden','false');
 }
 function closeShops(){ ssheet.classList.remove('on'); ssheet.setAttribute('aria-hidden','true'); }
-$('#names').addEventListener('click', openShops);
-$('#names').addEventListener('keydown', e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openShops(); } });
+// 27/01/03 まなさん：お店の枠は1つ。アカウントは初期設定で SNS ごとに足す → 右上の名前で切りかえるのはやめた（openShops は使わない）
 ssheet.addEventListener('click', e=>{
   if(e.target.closest('[data-sclose]')) return closeShops();
   const b = e.target.closest('[data-shop]'); if(!b) return;
