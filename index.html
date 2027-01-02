@@ -1167,12 +1167,15 @@ function sbInfo(){
 }
 const sameName = (a, b) => String(a||'').replace(/[\s　]/g,'') === String(b||'').replace(/[\s　]/g,'');
 /** サロンボードに自分が投稿者として入っていない人（入りたくない人もいる）は、お店の名前だけ（12/13 まなさん） */
+/** 投稿者は「自分」か「お店」の2つだけ（27/01/02 まなさん：岩田学と Agu hair gina）。
+ *  自分の名前は初期設定のサロンボードで1回入れる（sb:me の名前。空なら登録したときの名前） */
+const sbMyName = () => ((((ME && ME.settings && ME.settings.acc) || {})['sb:me'] || {}).name) || (ME && ME.staff) || '';
 function sbWhoOpts(){
-  const list = sbInfo().authors, staff = (ME && ME.staff) || '';
-  return list.length && !list.some(n => sameName(n, staff)) ? ['shop'] : ['me','shop'];
+  const list = sbInfo().authors;
+  return list.length && !list.some(n => sameName(n, sbMyName())) ? ['shop'] : ['me','shop'];
 }
 /** 投稿者のボタンの名前：自分＝このスマホの人の名前／お店＝店名 */
-const sbWhoName = w => w === 'shop' ? ((ME && ME.settings && ME.settings.acc && (ME.settings.acc['sb:shop'] || {}).name) || (ME && ME.settings && ME.settings.shopName) || (ME && ME.sbInfo && ME.sbInfo.shopName) || (ME && ME.shop) || (LIVE ? 'お店' : DEMO_SHOP)) : ((ME && ME.staff) || (LIVE ? '自分' : 'みさき'));
+const sbWhoName = w => w === 'shop' ? ((ME && ME.settings && ME.settings.acc && (ME.settings.acc['sb:shop'] || {}).name) || (ME && ME.settings && ME.settings.shopName) || (ME && ME.sbInfo && ME.sbInfo.shopName) || (ME && ME.shop) || (LIVE ? 'お店' : DEMO_SHOP)) : (sbMyName() || (LIVE ? '自分' : 'みさき'));
 /** サロンボードの時間の決まり：15分ごと・3:15〜8:00 は選べない */
 function sbTimeBad(at){
   if(!at) return '';
@@ -1728,7 +1731,8 @@ function srcOf(key){
 }
 
 /** 投稿者：前に選んだ方（はじめは自分） */
-const sbAuthorFor = () => store.get('sbAuthor') === 'shop' || !sbWhoOpts().includes('me') ? 'shop' : 'me';
+/** 投稿者：はじめは自分。前に選んだ方を覚える（毎回選ばなくてよい） */
+const sbAuthorFor = () => { const o = sbWhoOpts(), v = store.get('sbAuthor'); return o.includes(v) ? v : o[0]; };
 /** えらぶ欄の選択肢（クーポンは「なし」から。選択肢がなければ欄を出さない） */
 const pickOpts = d => [...(d.none ? [d.none] : []), ...((d.pick && d.pick()) || [])];
 const pickEmpty = d => d.pick && !(d.pick() || []).length;
@@ -3079,6 +3083,11 @@ function igAdd(){
   return list + more;
 }
 /** そのアカウントだけの名前と言葉（空なら共通の設定・12/20 まなさん：SNS ごとに名義がちがう） */
+/** サロンボードでの自分の名前（投稿者名）。1回入れれば、投稿のたびに選ばなくてよい（27/01/02 まなさん） */
+function sbMeField(){
+  const a = ((ME && ME.settings && ME.settings.acc) || {})['sb:me'] || {};
+  return `<div class="f"><label for="acc|sb:me|name">${exLabel('サロンボードでの自分の名前', '※投稿者の名前。例：山田 花子')}</label><input id="acc|sb:me|name" name="acc|sb:me|name" type="text" value="${esc(a.name || '')}" placeholder="" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></div>`;
+}
 function accFields(key){
   const a = ((ME && ME.settings && ME.settings.acc) || {})[key] || {}, nm = f => `acc|${key}|${f}`;
   const filled = !!(a.name || a.bookUrl || a.always || a.never);
@@ -3155,6 +3164,7 @@ function groups(){
       // サロンボードは公式の窓口がないので、Muse が投稿する。ID・パスワードは Muse の側にだけ置き、この画面では預からない
       ((LIVE && ME && ME.connected['sb:shop']) ? hint('接続しています。予約した時間に Muse が投稿します')
         : hint('サロンボードは Muse が投稿します。つなぐのは担当が行います（ID・パスワードはこの画面では預かりません）')) +
+      sbMeField() +
       accFields('sb:shop') +
       fSelect('sbCat','いつものカテゴリ',SB_CATS, SB_CATS.includes(st.sbCat) ? st.sbCat : 'おすすめスタイル') +
       fArea('sbFoot','末尾に入れる定型文','恵比寿駅 徒歩3分')},
